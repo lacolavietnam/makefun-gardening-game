@@ -1,0 +1,317 @@
+// Sunpatch Garden — world state and rules. Pure game logic: no canvas, no
+// audio, no DOM. The renderer reads this state; input and the screenshot
+// stager drive it through the exported actions.
+import {
+  CROPS, CROP_KEYS, DAY_SECONDS, DAYS_PER_SEASON, GRID, MOISTURE_DECAY,
+  MOISTURE_NEED, PEST_CHANCE_PER_DAY, SEASONS, START_COINS, START_SEEDS,
+  TOTAL_DAYS, WEED_CHANCE_PER_DAY, growthRate, seasonOf, stageOf,
+} from './config.js';
+import { int, mulberry32, pick, shuffle } from './random.js';
+
+export const EVENT_DAY_END = 1;
+export const EVENT_GAME_OVER = 2;
+export const EVENT_ORDER_DONE = 4;
+
+function blankPlot() {
+  return { tilled: false, crop: null, growth: 0, moisture: 0, weed: false, pest: false };
+}
+
+function newOrders(rng) {
+  const keys = shuffle(rng, [...CROP_KEYS]).slice(0, 3);
+  return keys.map((key) => ({
+    crop: key,
+    need: int(rng, 3, 5),
+    have: 0,
+    reward: CROPS[key].sellPrice * 2,
+    done: false,
+  }));
+}
+
+/** Fresh world for a seed (7 is the screenshot seed). */
+export function createWorld(seed = 7) {
+  const rng = mulberry32(seed);
+  const plots = [];
+  for (let i = 0; i < GRID.cols * GRID.rows; i += 1) plots.push(blankPlot());
+  return {
+    seed,
+    rng,
+    day: 1,
+    dayTime: 0,
+    coins: START_COINS,
+    seeds: { ...START_SEEDS },
+    harvest: Object.fromEntries(CROP_KEYS.map((k) => [k, 0])),
+    harvestedTotal: 0,
+    earned: 0,
+    spent: 0,
+    dayEarned: 0,
+    daySpent: 0,
+    plots,
+    cursor: { col: 2, row: 1 },
+    tool: 'hoe',
+    selectedSeed: 'tomato',
+    orders: newOrders(rng),
+    shopOpen: false,
+    particles: [],
+    message: 'Welcome to Sunpatch Garden!',
+    messageT: 0,
+    stats: { planted: 0, watered: 0, harvested: 0, weeded: 0 },
+    over: false,
+    daySummary: null,
+    seasonAnnounced: 0,
+  };
+}
+
+/** Reset a world in place (used by the screenshot stager). */
+export function resetWorld(world, seed = 7) {
+  const fresh = createWorld(seed);
+  for (const key of Object.keys(fresh)) world[key] = fresh[key];
+  return world;
+}
+
+export function seasonName(world) {
+  return SEASONS[seasonOf(world.day)].name;
+}
+
+export function score(world) {
+  return world.coins + world.harvestedTotal * 5;
+}
+
+function plotAt(world, col, row) {
+  if (col < 0 || col >= GRID.cols || row < 0 || row >= GRID.rows) return null;
+  return world.plots[row * GRID.cols + col];
+}
+
+function say(world, text) {
+  world.message = text;
+  world.messageT = 4;
+}
+
+function burst(world, x, y, color, n = 10, spread = 60) {
+  for (let i = 0; i < n; i += 1) {
+    world.particles.push({
+      x, y,
+      vx: (world.rng() - 0.5) * spread,
+      vy: -world.rng() * spread * 0.9 - 10,
+      life: 0.7 + world.rng() * 0.5,
+      t: 0,
+      color,
+      size: 2 + world.rng() * 3,
+      kind: 'dot',
+    });
+  }
+}
+
+function droplets(world, x, y) {
+  for (let i = 0; i < 18; i += 1) {
+    world.particles.push({
+      x: x + (world.rng() - 0.5) * 70,
+      y: y - 30 - world.rng() * 50,
+      vx: (world.rng() - 0.5) * 14,
+      vy: 110 + world.rng() * 80,
+      life: 0.7,
+      t: 0,
+      color: '#4fc3f7',
+      size: 3 + world.rng() * 2.5,
+      kind: 'drop',
+    });
+  }
+}
+
+// ---- player actions (each returns true when it did something) ----
+
+/** Use the currently selected tool on the cursor plot. Returns a sound key. */
+export function useTool(world) {
+  const { col, row } = world.cursor;
+  const plot = plotAt(world, col, row);
+  if (!plot) return null;
+  const cx = 316 + col * 152 + 71; // plot centre x in canvas space
+  const cy = 148 + row * 152 + 100; // soil line of the plot
+
+  if (world.tool === 'hoe') {
+    if (plot.tilled) { say(world, 'Already tilled — plant something!'); return 'error'; }
+    if (plot.crop) { say(world, 'A crop grows here already.'); return 'error'; }
+    plot.tilled = true;
+    plot.weed = false;
+    burst(world, cx, cy, '#8d6e63', 8, 40);
+    say(world, 'Soil tilled. Ready for seeds!');
+    return 'dig';
+  }
+  if (world.tool === 'plant') {
+    if (!plot.tilled) { say(world, 'Till the soil first (Hoe, key 1).'); return 'error'; }
+    if (plot.crop) { say(world, 'Something already grows here.'); return 'error'; }
+    if (plot.weed) { say(world, 'Pull the weeds first (key 5).'); return 'error'; }
+    const key = world.selectedSeed;
+    if ((world.seeds[key] ?? 0) <= 0) {
+      say(world, `Out of ${CROPS[key].name} seeds — buy more in the shop (B).`);
+      return 'error';
+    }
+    world.seeds[key] -= 1;
+    plot.crop = key;
+    plot.growth = 0;
+    plot.moisture = Math.max(plot.moisture, 40);
+    world.stats.planted += 1;
+    burst(world, cx, cy - 20, CROPS[key].leaf, 8, 30);
+    say(world, `${CROPS[key].name} planted — keep it watered!`);
+    return 'plant';
+  }
+  if (world.tool === 'water') {
+    if (!plot.tilled && !plot.crop) { say(world, 'Nothing to water here.'); return 'error'; }
+    plot.moisture = 100;
+    world.stats.watered += 1;
+    droplets(world, cx, cy - 30);
+    say(world, plot.crop ? `Watered the ${CROPS[plot.crop].name}.` : 'Soil soaked.');
+    return 'water';
+  }
+  if (world.tool === 'harvest') {
+    if (!plot.crop) { say(world, 'Nothing to harvest here.'); return 'error'; }
+    if (stageOf(plot.growth) < 4) {
+      say(world, `${CROPS[plot.crop].name} is not ripe yet — ${Math.floor(plot.growth * 100)}% grown.`);
+      return 'error';
+    }
+    const key = plot.crop;
+    const price = CROPS[key].sellPrice;
+    world.harvest[key] += 1;
+    world.harvestedTotal += 1;
+    world.coins += price;
+    world.earned += price;
+    world.dayEarned += price;
+    world.stats.harvested += 1;
+    burst(world, cx, cy - 30, '#ffd54f', 14, 70);
+    plot.crop = null;
+    plot.growth = 0;
+    plot.moisture = Math.max(plot.moisture - 20, 0);
+    // Orders fill up as the basket does.
+    for (const order of world.orders) {
+      if (!order.done && order.crop === key) {
+        order.have += 1;
+        if (order.have >= order.need) {
+          order.done = true;
+          world.coins += order.reward;
+          world.earned += order.reward;
+          world.dayEarned += order.reward;
+          say(world, `Order complete: ${order.need} ${CROPS[key].name} — bonus +${order.reward} coins!`);
+          return 'order';
+        }
+      }
+    }
+    say(world, `Harvested a ${CROPS[key].name} (+${price} coins).`);
+    return 'harvest';
+  }
+  if (world.tool === 'weed') {
+    if (!plot.weed && !plot.pest) { say(world, 'No weeds or pests here.'); return 'error'; }
+    const hadPest = plot.pest;
+    plot.weed = false;
+    plot.pest = false;
+    world.stats.weeded += 1;
+    burst(world, cx, cy - 10, hadPest ? '#8e24aa' : '#558b2f', 10, 50);
+    say(world, hadPest ? 'Pests chased off!' : 'Weeds pulled.');
+    return 'weed';
+  }
+  return null;
+}
+
+/** Buy one seed of a crop (shop). Returns a sound key or null. */
+export function buySeed(world, key) {
+  const crop = CROPS[key];
+  if (!crop) return null;
+  if (world.coins < crop.seedPrice) {
+    say(world, `Not enough coins for ${crop.name} seeds (${crop.seedPrice}).`);
+    return 'error';
+  }
+  world.coins -= crop.seedPrice;
+  world.spent += crop.seedPrice;
+  world.daySpent += crop.seedPrice;
+  world.seeds[key] = (world.seeds[key] ?? 0) + 1;
+  say(world, `Bought 1 ${crop.name} seed for ${crop.seedPrice} coins.`);
+  return 'coin';
+}
+
+/** Cycle the selected seed (Q key or clicking the inventory). */
+export function cycleSeed(world, dir = 1) {
+  const i = CROP_KEYS.indexOf(world.selectedSeed);
+  world.selectedSeed = CROP_KEYS[(i + dir + CROP_KEYS.length) % CROP_KEYS.length];
+  world.tool = 'plant';
+}
+
+/** Move the gardener cursor one plot. */
+export function moveCursor(world, dcol, drow) {
+  world.cursor.col = Math.max(0, Math.min(GRID.cols - 1, world.cursor.col + dcol));
+  world.cursor.row = Math.max(0, Math.min(GRID.rows - 1, world.cursor.row + drow));
+}
+
+// ---- simulation ----
+
+/** Advance the world by dt seconds. Returns an event bitmask. */
+export function stepWorld(world, dt) {
+  let events = 0;
+  if (world.over) return events;
+
+  world.dayTime += dt;
+  if (world.messageT > 0) world.messageT -= dt;
+
+  // Growth: only when watered, unweeded and pest-free.
+  for (const plot of world.plots) {
+    if (plot.moisture > 0) plot.moisture = Math.max(0, plot.moisture - MOISTURE_DECAY * dt);
+    if (plot.crop && plot.growth < 1 && !plot.weed && !plot.pest && plot.moisture > MOISTURE_NEED) {
+      const crop = CROPS[plot.crop];
+      plot.growth = Math.min(1, plot.growth + (dt * growthRate(plot.crop, world.day)) / (crop.growDays * DAY_SECONDS));
+    }
+  }
+
+  // Particles.
+  for (let i = world.particles.length - 1; i >= 0; i -= 1) {
+    const p = world.particles[i];
+    p.t += dt;
+    if (p.t >= p.life) { world.particles.splice(i, 1); continue; }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    if (p.kind === 'dot') p.vy += 160 * dt; // sparkles fall
+  }
+
+  // Day's end: summary, new day, dawn events.
+  if (world.dayTime >= DAY_SECONDS) {
+    world.dayTime = 0;
+    const summary = {
+      day: world.day,
+      season: seasonName(world),
+      earned: world.dayEarned,
+      spent: world.daySpent,
+      harvested: world.stats.harvested,
+    };
+    world.dayEarned = 0;
+    world.daySpent = 0;
+    world.day += 1;
+    if (world.day > TOTAL_DAYS) {
+      world.over = true;
+      world.daySummary = summary;
+      return events | EVENT_DAY_END | EVENT_GAME_OVER;
+    }
+    // Dawn: weeds and pests appear, fresh orders each season change.
+    for (const plot of world.plots) {
+      if (world.rng() < WEED_CHANCE_PER_DAY) plot.weed = true;
+      if (plot.crop && world.rng() < PEST_CHANCE_PER_DAY) plot.pest = true;
+    }
+    if ((world.day - 1) % DAYS_PER_SEASON === 0) {
+      world.orders = newOrders(world.rng);
+      world.seasonAnnounced = world.day;
+      say(world, `A new season begins: ${seasonName(world)}! Fresh orders posted.`);
+    }
+    world.daySummary = summary;
+    events |= EVENT_DAY_END;
+  }
+  return events;
+}
+
+/** Skip the clock to just before day's end (debug / staging helper). */
+export function fastForwardToDusk(world) {
+  world.dayTime = DAY_SECONDS - 2;
+}
+
+/** Count plots in each growth stage — handy for the stager and the HUD. */
+export function stageCounts(world) {
+  const counts = [0, 0, 0, 0, 0];
+  for (const plot of world.plots) {
+    if (plot.crop) counts[stageOf(plot.growth)] += 1;
+  }
+  return counts;
+}
