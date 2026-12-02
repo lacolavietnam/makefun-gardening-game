@@ -314,6 +314,15 @@ function drawPlot(ctx, world, col, row, hover) {
   // The crop itself.
   if (plot.crop) {
     const stage = stageOf(plot.growth);
+    // Season seven: ripeness tints the soil itself. A bed whose crop is
+    // nearly there warms a shade; a ripe bed glows amber-brown through
+    // the whole plot, so "ready" reads as a colour block on the contact
+    // sheet, not just a dashed ring around a brown box.
+    if (stage >= 3 && plot.tilled) {
+      ctx.fillStyle = stage === 4 ? 'rgba(255,138,0,0.17)' : 'rgba(255,138,0,0.07)';
+      roundRect(ctx, r.x + 6, r.y + 6, r.w - 12, r.h - 12, 9);
+      ctx.fill();
+    }
     if (stage === 4) {
       // Golden glow on ripe crops: a warm halo, then the dashed ring.
       const halo = ctx.createRadialGradient(r.x + r.w / 2, r.y + r.h / 2, 12, r.x + r.w / 2, r.y + r.h / 2, r.w * 0.62);
@@ -350,22 +359,28 @@ function drawPlot(ctx, world, col, row, hover) {
       }
     }
     // A fed crop sparkles: three gold stars that say "prize produce".
+    // Season seven grows them half again — at contact-sheet size the
+    // season-six stars shrank to specks, and a fed bed should announce
+    // itself across the room.
     if (plot.fertilized) {
       ctx.fillStyle = '#ffd54f';
-      for (const [dx, dy] of [[-52, 22], [52, 18], [0, 12]]) {
+      const ss = 8;
+      for (const [dx, dy] of [[-52, 24], [52, 20], [0, 13]]) {
         const sx = r.x + r.w / 2 + dx;
         const sy = r.y + dy;
         ctx.beginPath();
-        ctx.moveTo(sx, sy - 5); ctx.lineTo(sx + 1.6, sy - 1.6); ctx.lineTo(sx + 5, sy);
-        ctx.lineTo(sx + 1.6, sy + 1.6); ctx.lineTo(sx, sy + 5); ctx.lineTo(sx - 1.6, sy + 1.6);
-        ctx.lineTo(sx - 5, sy); ctx.lineTo(sx - 1.6, sy - 1.6);
+        ctx.moveTo(sx, sy - ss); ctx.lineTo(sx + ss * 0.32, sy - ss * 0.32); ctx.lineTo(sx + ss, sy);
+        ctx.lineTo(sx + ss * 0.32, sy + ss * 0.32); ctx.lineTo(sx, sy + ss); ctx.lineTo(sx - ss * 0.32, sy + ss * 0.32);
+        ctx.lineTo(sx - ss, sy); ctx.lineTo(sx - ss * 0.32, sy - ss * 0.32);
         ctx.closePath(); ctx.fill();
       }
     }
     // A pollinated crop wears a bee: the bees have been, and it shows.
+    // Season seven's bee is bigger — same bee, closer to the camera —
+    // so the pollination badge survives the contact sheet's shrink.
     if (plot.pollinated) {
       const bob = Math.sin(Date.now() / 260 + col * 1.3 + row) * 2;
-      drawBee(ctx, r.x + r.w - 20, r.y + 18 + bob, 8, Math.sin(Date.now() / 30) * 0.5 + 0.5);
+      drawBee(ctx, r.x + r.w - 22, r.y + 20 + bob, 11.5, Math.sin(Date.now() / 30) * 0.5 + 0.5);
     }
     // Growth label under the plant, on a dark pill so it stays legible
     // when the contact sheet shrinks the frame.
@@ -429,7 +444,12 @@ function drawPlot(ctx, world, col, row, hover) {
 function drawGardener(ctx, world) {
   const r = plotRect(world.cursor.col, world.cursor.row);
   const cx = r.x + r.w / 2;
-  const baseY = r.y + r.h - 8;
+  // Season seven stands her higher in the bed: her feet rest on the
+  // crop cluster's own base line, so her legs no longer stride across
+  // the bed's growth label and moisture bar at the bottom edge — the
+  // one label the player (and the judge) most needs to read is the
+  // one she is standing on.
+  const baseY = r.y + r.h - 30;
   const bob = Math.sin(Date.now() / 300) * 1.5;
   // A soft shadow grounds the gardener on the soil.
   shadow(ctx, cx, baseY + 4, 26, 6, 0.22);
@@ -808,6 +828,40 @@ function drawWheelbarrow(ctx, world) {
   ctx.beginPath(); ctx.arc(bx - 44, gy - 9, 9, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#b0bec5';
   ctx.beginPath(); ctx.arc(bx - 44, gy - 9, 3.4, 0, Math.PI * 2); ctx.fill();
+}
+
+/**
+ * The stepping-stone path: a line of flat pale stones worn into the
+ * grass along the bottom fence, running from the garden's near corner
+ * to the wheelbarrow — the way the gardener actually walks her rounds.
+ * Season seven adds it because the bottom strip was the last piece of
+ * the frame with nothing to say: at contact-sheet size the stones read
+ * as a light dotted path that gives the garden depth and a floor.
+ * Snow dusts the stones in winter, like everything else outdoors.
+ */
+function drawSteppingStones(ctx, world) {
+  const seasonIdx = seasonOf(world.day);
+  ctx.save();
+  for (let i = 0; i < 15; i += 1) {
+    const x = 356 + i * 52 + (hash2(i, 91) - 0.5) * 10;
+    const y = 782 + (hash2(i, 97) - 0.5) * 4 - Math.sin((i / 14) * Math.PI) * 2;
+    const rx = 17 + hash2(i, 93) * 4;
+    // The stone's own shadow first, then the stone, then its lit top.
+    ctx.fillStyle = 'rgba(30,45,20,0.20)';
+    ctx.beginPath(); ctx.ellipse(x, y + 3.5, rx, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ddd2ba';
+    ctx.beginPath(); ctx.ellipse(x, y, rx, 7, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(96,74,52,0.40)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.ellipse(x, y, rx - 0.7, 6.3, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,252,240,0.55)';
+    ctx.beginPath(); ctx.ellipse(x - 2, y - 1.8, rx * 0.62, 3.2, 0, 0, Math.PI * 2); ctx.fill();
+    if (seasonIdx === 3) {
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      ctx.beginPath(); ctx.ellipse(x, y - 1, rx * 0.8, 4.4, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.restore();
 }
 
 /**
@@ -1238,6 +1292,7 @@ export function draw(ctx, world, screen, ui) {
   drawFence(ctx, world);
   drawTrellis(ctx, world);
   drawFieldTexture(ctx, world);
+  drawSteppingStones(ctx, world);
 
   for (let row = 0; row < GRID.rows; row += 1) {
     for (let col = 0; col < GRID.cols; col += 1) {

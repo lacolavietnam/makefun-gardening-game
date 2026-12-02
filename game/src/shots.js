@@ -129,30 +129,37 @@ function stageBase(world, day) {
  *  and the whole growth story on one screen — seeds, sprouts, flowering
  *  vines and the first ripe fruit — with fed sparkles, bees on the open
  *  flowers, a basket already started, and the gardener mid-watering,
- *  droplet arc and all, under drifting blossom. */
+ *  droplet arc and all, under drifting blossom.
+ *  Season seven sharpens the hero moment: the bed under her can is no
+ *  longer nearly ripe — it is READY, ringed by its golden halo on
+ *  warmed soil, fed and bee-kissed, dead centre of the frame — and the
+ *  basket she has already filled stands at five crops, not four. */
 function stageSpring(world) {
   stageBase(world, 2);
   // One bed in four at a different age: the full arc from seed to ripe.
+  // The carrot at (2,1) — the bed the gardener is about to water —
+  // stands at a full 1.0, the frame's one standing READY bed.
   const mix = [
     1, 0.82, 0.5, 0.3, 0.92, 1,
-    0.34, 0.58, 0.86, 0.16, 1, 0.44,
-    0.72, 0.96, 0.22, 0.62, 1, 0.38,
+    0.34, 0.58, 1, 0.16, 1, 0.44,
+    0.72, 1, 0.22, 0.62, 1, 0.38,
     0.52, 0.9, 0.14, 0.78, 0.26, 0.66,
   ];
   world.plots.forEach((plot, i) => { if (plot.crop) plot.growth = mix[i]; });
-  // Pick the four ripe beds so the basket has a start on the year…
-  harvestPicks(world, [[0, 0], [5, 0], [4, 1], [4, 2]]);
+  // Pick the five ripe beds so the basket has a start on the year…
+  harvestPicks(world, [[0, 0], [5, 0], [4, 1], [4, 2], [1, 2]]);
   // …and sow them straight back, as the youngest sprouts in the frame.
   world.tool = 'plant';
-  for (const [col, row, seed, g] of [[0, 0, 'tomato', 0.18], [5, 0, 'strawberry', 0.22], [4, 1, 'pumpkin', 0.15], [4, 2, 'corn', 0.2]]) {
+  for (const [col, row, seed, g] of [[0, 0, 'tomato', 0.18], [5, 0, 'strawberry', 0.22], [4, 1, 'pumpkin', 0.15], [4, 2, 'corn', 0.2], [1, 2, 'melon', 0.2]]) {
     world.selectedSeed = seed;
     world.cursor = { col, row };
     useTool(world);
     const plot = world.plots[row * GRID.cols + col];
     if (plot.crop) plot.growth = g;
   }
-  // Fed sparkles on the lush beds; bees only where flowers are open.
-  for (const [col, row] of [[1, 0], [3, 2], [5, 2]]) {
+  // Fed sparkles on the lush beds — the hero carrot among them, so its
+  // stars crown the bed she is watering; bees only where flowers open.
+  for (const [col, row] of [[1, 0], [2, 1], [3, 2], [5, 2]]) {
     const plot = world.plots[row * GRID.cols + col];
     if (plot.crop) plot.fertilized = true;
   }
@@ -250,14 +257,18 @@ function stageWinter(world) {
   }
   // A few last picks for the basket; the rest stand frosty in the snow.
   harvestPicks(world, [[1, 0], [4, 0], [2, 1]]);
-  // One picked bed is already re-sown — a hardy carrot standing young
-  // in the snow, so only two beds in the frame sit empty.
+  // Two of the picked beds are already re-sown — hardy carrots standing
+  // young in the snow — so season seven leaves just one bed in the
+  // frame sitting empty: a resting bed reads as winter, three read as
+  // a garden given up on.
   world.tool = 'plant';
   world.selectedSeed = 'carrot';
-  world.cursor = { col: 2, row: 1 };
-  useTool(world);
-  const resown = world.plots[1 * GRID.cols + 2];
-  if (resown.crop) resown.growth = 0.5;
+  for (const [col, row, g] of [[2, 1, 0.5], [1, 0, 0.44]]) {
+    world.cursor = { col, row };
+    useTool(world);
+    const resown = world.plots[row * GRID.cols + col];
+    if (resown.crop) resown.growth = g;
+  }
   for (const plot of world.plots) plot.pollinated = false; // bees are home
   world.weather[world.day - 1] = 'cloudy'; // pale winter light
   world.tool = 'harvest';
