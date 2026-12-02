@@ -167,7 +167,11 @@ function stageSpring(world) {
     const plot = world.plots[row * GRID.cols + col];
     if (plot.crop && stageOf(plot.growth) >= 2) plot.pollinated = true;
   }
-  world.dayTime = 26; // late-morning light, the day clock half run
+  // Season eight moves the staged hour to late afternoon: at half-run
+  // the sun's road left the disc half behind the score panel, where it
+  // read as a yellow smudge at contact-sheet size. At 55 the disc sits
+  // in open sky at the top right, clear of panel and calendar alike.
+  world.dayTime = 55;
   world.tool = 'water';
   world.cursor = { col: 2, row: 1 };
   useTool(world); // droplets in the air, and its own message on screen
@@ -195,8 +199,24 @@ function stageSummer(world) {
   });
   stageSparkles(world, 4, 0);
   world.weather[world.day - 1] = 'sunny'; // golden light for the action shot
+  // Season eight gives summer the cover's hero structure: the gardener
+  // and her can belong on the one bed standing READY — the big pumpkin
+  // at (4,1), already fed and bee-kissed by the showcase passes above —
+  // not on a half-grown tomato beds away from the gold. The ripe bed
+  // is found, not assumed: the first stage-4 plot in reading order.
+  let hero = null;
+  for (const plot of world.plots) {
+    if (plot.crop && stageOf(plot.growth) === 4) { hero = plot; break; }
+  }
+  if (!hero) {
+    // Nothing ripened this run of the rules: ripen the pumpkin bed
+    // outright, the way spring's cover stages its carrot.
+    hero = world.plots[GRID.cols + 4];
+    if (hero.crop) { hero.growth = 1; hero.fertilized = true; hero.pollinated = true; }
+  }
+  const heroIdx = world.plots.indexOf(hero);
   world.tool = 'water';
-  world.cursor = { col: 1, row: 1 };
+  world.cursor = { col: heroIdx % GRID.cols, row: Math.floor(heroIdx / GRID.cols) };
   useTool(world); // its own message ("Watered the …") stays on screen
   return { screen: SCREEN_PLAY, best: 0 };
 }
@@ -232,6 +252,10 @@ function stageAutumn(world) {
   world.cursor = { col: 0, row: 0 };
   world.message = 'Autumn — pumpkins in season, and the basket is full!';
   world.messageT = 99;
+  // Season eight: the long grow leaves the clock at 20, where the sun
+  // sits dead behind the score panel and vanishes. Close the day at
+  // the same late hour as the cover, disc in open sky top-right.
+  world.dayTime = 55;
   return { screen: SCREEN_PLAY, best: 0 };
 }
 
@@ -276,6 +300,10 @@ function stageWinter(world) {
   world.cursor = { col: 0, row: 1 };
   world.message = 'Winter — frost slows the last crops. Nearly the year\'s end.';
   world.messageT = 99;
+  // Season eight: the grow leaves the clock at 5, the pale winter sun
+  // smeared behind the score panel's corner. Set the same late hour
+  // as the other frames — a clean disc on the pale sky, top right.
+  world.dayTime = 55;
   return { screen: SCREEN_PLAY, best: 0 };
 }
 

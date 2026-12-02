@@ -643,6 +643,12 @@ function drawCritters(ctx, world) {
  * autumn (pink blossom first, mixed colour later, amber at the end), and
  * in winter it stands bare with snow settled on every post and rail.
  */
+// The garden gate (season eight): the bottom fence stops for an
+// opening where the stepping-stone path runs past it. Two chunky posts
+// stand at these x positions; the open gap runs between their inner
+// edges, and drawGate hangs the swung-open leaf in it.
+const GATE = { postL: 390, postR: 488, postW: 17, hinge: 407 };
+
 function drawFence(ctx, world) {
   const seasonIdx = seasonOf(world.day);
   const x0 = GRID.x - 14;
@@ -650,10 +656,12 @@ function drawFence(ctx, world) {
   const w = GRID.cols * (GRID.cell + GRID.gap) + 18;
   const h = GRID.rows * (GRID.cell + GRID.gap) + 18;
   ctx.save();
-  // Rails.
+  // Rails. The bottom rail runs in two lengths — it stops either side
+  // of the gate opening, so the gap reads as a real way through.
   ctx.fillStyle = '#a1887f';
   ctx.fillRect(x0, y0 + 8, w, 7);
-  ctx.fillRect(x0, y0 + h - 15, w, 7);
+  ctx.fillRect(x0, y0 + h - 15, GATE.postL - x0, 7);
+  ctx.fillRect(GATE.postR + GATE.postW, y0 + h - 15, x0 + w - (GATE.postR + GATE.postW), 7);
   ctx.fillRect(x0 + 8, y0, 7, h);
   ctx.fillRect(x0 + w - 15, y0, 7, h);
   // Wood grain: long darker streaks running along each rail, and a
@@ -663,6 +671,8 @@ function drawFence(ctx, world) {
   for (const gy of [y0 + 10.5, y0 + h - 12.5]) {
     for (let gx = x0 + 14; gx < x0 + w - 30; gx += 46) {
       const len = 18 + hash2(gx, gy) * 22;
+      // No grain floats across the gate opening in the bottom rail.
+      if (gy === y0 + h - 12.5 && gx + len > GATE.postL - 4 && gx < GATE.postR + GATE.postW + 4) continue;
       ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + len, gy); ctx.stroke();
     }
   }
@@ -691,7 +701,8 @@ function drawFence(ctx, world) {
     // Winter: the fence stands bare, snow settled on posts and rails.
     ctx.fillStyle = 'rgba(255,255,255,0.9)';
     ctx.fillRect(x0, y0 + 6, w, 3);
-    ctx.fillRect(x0, y0 + h - 17, w, 3);
+    ctx.fillRect(x0, y0 + h - 17, GATE.postL - x0, 3);
+    ctx.fillRect(GATE.postR + GATE.postW, y0 + h - 17, x0 + w - (GATE.postR + GATE.postW), 3);
     for (let x = x0; x <= x0 + w - 12; x += step) {
       ctx.fillRect(x - 1, y0 - 5, 14, 4);
       ctx.fillRect(x - 1, y0 + h - 19, 14, 4);
@@ -861,6 +872,81 @@ function drawSteppingStones(ctx, world) {
       ctx.beginPath(); ctx.ellipse(x, y - 1, rx * 0.8, 4.4, 0, 0, Math.PI * 2); ctx.fill();
     }
   }
+  ctx.restore();
+}
+
+/**
+ * The garden gate: two chunky posts in the bottom fence where the
+ * stepping-stone path runs past, and the gate leaf itself, folded open
+ * against the fence on its hinges. Season eight adds it because the
+ * path needed a destination — now the garden has a way in, and the
+ * bottom edge of every frame carries one bold shape that survives the
+ * contact sheet's shrink. Snow caps the posts and the leaf in winter,
+ * like everything else on the fence. Drawn after the stones, so the
+ * open leaf lies over the path it serves; the beds draw after it, so
+ * it tucks behind their bottom edge and never clips a growth label.
+ */
+function drawGate(ctx, world) {
+  const seasonIdx = seasonOf(world.day);
+  ctx.save();
+  // The leaf's ground shadow first, pooled along its lower edge.
+  shadow(ctx, 366, 781, 36, 4, 0.16);
+  // Two chunky posts, a size bolder than the fence's own, with caps.
+  for (const px of [GATE.postL, GATE.postR]) {
+    ctx.fillStyle = '#8d6e63';
+    ctx.fillRect(px, 743, GATE.postW, 33);
+    ctx.strokeStyle = 'rgba(90,60,40,0.35)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(px + GATE.postW / 2, 749); ctx.lineTo(px + GATE.postW / 2, 771); ctx.stroke();
+    ctx.fillStyle = '#6d4c41';
+    ctx.fillRect(px - 2, 743, GATE.postW + 4, 5);
+    if (seasonIdx === 3) {
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.fillRect(px - 2, 741, GATE.postW + 4, 4);
+    }
+  }
+  // A latch ring on the right post, waiting for a leaf that never closes.
+  ctx.strokeStyle = '#4e342e';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.arc(GATE.postR + GATE.postW / 2, 760, 3.5, 0, Math.PI * 2); ctx.stroke();
+  // The leaf, folded open against the fence: hinged on the left post
+  // and swung back flat along the rail, tilted a few degrees off the
+  // fence line so it reads as a gate at rest, not more fence — slats,
+  // two rails, a diagonal brace. (A leaf swung toward the viewer at a
+  // steep angle was tried first; in this flat style it read as a
+  // fallen plank, so the fold-back is the honest open gate.)
+  ctx.translate(GATE.hinge, 750);
+  ctx.rotate(2.932); // 168°: folded back along the fence, a breath ajar
+  // Hinge straps, gripping the leaf from the post.
+  ctx.fillStyle = '#4e342e';
+  ctx.fillRect(-3, -11, 13, 5);
+  ctx.fillRect(-3, 6, 13, 5);
+  // Slats.
+  ctx.fillStyle = '#a1887f';
+  for (let i = 0; i < 5; i += 1) ctx.fillRect(4 + i * 14.6, -12, 9, 24);
+  // The diagonal brace, corner to corner.
+  ctx.strokeStyle = '#8d6e63';
+  ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(3, 9); ctx.lineTo(73, -9); ctx.stroke();
+  // Top and bottom rails over the slats.
+  ctx.fillStyle = '#8d6e63';
+  ctx.fillRect(0, -12, 76, 5);
+  ctx.fillRect(0, 7, 76, 5);
+  if (seasonIdx === 3) {
+    // Snow settles on the leaf's upper edge — the local +y side, which
+    // the swing turns toward the sky.
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.fillRect(2, 8.5, 72, 3.5);
+  }
+  ctx.strokeStyle = 'rgba(70,45,30,0.5)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(0, -12, 76, 24);
+  // A brass knob at the free end.
+  ctx.fillStyle = '#c9a227';
+  ctx.beginPath(); ctx.arc(70, 0, 3.2, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#7a5c14';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.arc(70, 0, 3.2, 0, Math.PI * 2); ctx.stroke();
   ctx.restore();
 }
 
@@ -1293,6 +1379,7 @@ export function draw(ctx, world, screen, ui) {
   drawTrellis(ctx, world);
   drawFieldTexture(ctx, world);
   drawSteppingStones(ctx, world);
+  drawGate(ctx, world);
 
   for (let row = 0; row < GRID.rows; row += 1) {
     for (let col = 0; col < GRID.cols; col += 1) {
