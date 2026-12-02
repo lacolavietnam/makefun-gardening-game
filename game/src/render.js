@@ -70,17 +70,24 @@ function drawTopBar(ctx, world) {
   const season = SEASONS[seasonOf(world.day)];
   ctx.fillStyle = season.sky;
   ctx.fillRect(0, 0, 1280, TOPBAR.height);
-  // Sun that tracks the day's progress.
-  const sunX = 60 + (world.dayTime / DAY_SECONDS) * 1100;
+  // Sun that tracks the day's progress. Its road starts past the title
+  // and ends past the calendar, so the disc never sits on the words —
+  // the panels drawn after it simply pass in front, like clouds.
+  const sunX = 436 + (world.dayTime / DAY_SECONDS) * 790;
+  const sunGlow = ctx.createRadialGradient(sunX, 34, 6, sunX, 34, 40);
+  sunGlow.addColorStop(0, 'rgba(255,213,79,0.5)');
+  sunGlow.addColorStop(1, 'rgba(255,213,79,0)');
+  ctx.fillStyle = sunGlow;
+  ctx.fillRect(sunX - 42, -8, 84, 84);
   ctx.fillStyle = '#ffd54f';
-  ctx.beginPath(); ctx.arc(sunX, 34, 20, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(sunX, 34, 17, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = 'rgba(255,213,79,0.7)';
   ctx.lineWidth = 3;
   for (let i = 0; i < 8; i += 1) {
     const a = (i / 8) * Math.PI * 2 + 0.3;
     ctx.beginPath();
-    ctx.moveTo(sunX + Math.cos(a) * 24, 34 + Math.sin(a) * 24);
-    ctx.lineTo(sunX + Math.cos(a) * 32, 34 + Math.sin(a) * 32);
+    ctx.moveTo(sunX + Math.cos(a) * 21, 34 + Math.sin(a) * 21);
+    ctx.lineTo(sunX + Math.cos(a) * 28, 34 + Math.sin(a) * 28);
     ctx.stroke();
   }
   // Two soft clouds drifting through the sky band, and a pair of birds.
@@ -324,14 +331,17 @@ function drawPlot(ctx, world, col, row, hover) {
     }
     // A bed is a cluster, not a lone plant: the hero crop stands centre
     // at full detail, flanked by two younger companions of the same kind,
-    // and a soft shadow grounds the whole planting.
-    const baseY = r.y + r.h - 26;
-    shadow(ctx, r.x + r.w / 2, baseY + 5, 44, 8, 0.20);
-    if (stage >= 2) {
-      drawCrop(ctx, plot.crop, stage - 1, r.x + 30, baseY + 2, 36);
-      drawCrop(ctx, plot.crop, Math.max(1, stage - 2), r.x + r.w - 30, baseY + 3, 30);
+    // and a soft shadow grounds the whole planting. Season six grows the
+    // whole cluster bigger and starts the companions a stage earlier,
+    // so no planted bed ever reads as an empty brown box when the
+    // contact sheet shrinks the frame.
+    const baseY = r.y + r.h - 24;
+    shadow(ctx, r.x + r.w / 2, baseY + 5, 48, 9, 0.20);
+    if (stage >= 1) {
+      drawCrop(ctx, plot.crop, Math.max(1, stage - 1), r.x + 34, baseY + 2, stage === 1 ? 36 : 46);
+      drawCrop(ctx, plot.crop, Math.max(1, stage - 1), r.x + r.w - 34, baseY + 3, stage === 1 ? 32 : 40);
     }
-    drawCrop(ctx, plot.crop, stage, r.x + r.w / 2, baseY, 78);
+    drawCrop(ctx, plot.crop, stage, r.x + r.w / 2, baseY, 92);
     if (seasonIdx === 3) {
       // Frost dusts the leaves of anything still growing in winter.
       ctx.fillStyle = 'rgba(255,255,255,0.55)';
@@ -362,7 +372,7 @@ function drawPlot(ctx, world, col, row, hover) {
     const label = stage === 4 ? 'READY!' : `${STAGE_NAMES[stage]} ${Math.floor(plot.growth * 100)}%`;
     ctx.font = 'bold 12px sans-serif';
     const lw = ctx.measureText(label).width + 14;
-    ctx.fillStyle = 'rgba(25,25,15,0.62)';
+    ctx.fillStyle = 'rgba(25,25,15,0.74)';
     roundRect(ctx, r.x + r.w / 2 - lw / 2, r.y + r.h - 16, lw, 15, 7);
     ctx.fill();
     text(ctx, label, r.x + r.w / 2, r.y + r.h - 4.5, 12, stage === 4 ? '#ffd54f' : '#ffffff', 'bold', 'center');
@@ -689,6 +699,160 @@ function drawFence(ctx, world) {
     }
     ctx.fillStyle = '#ffb300';
     ctx.beginPath(); ctx.arc(fx, fy, 1.8, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+/**
+ * The trellis: a climbing vine that runs the inside of the top fence
+ * rail, leafy and flowering while the year is warm, bare twigs under a
+ * line of snow in winter. It gives the back of the garden a story the
+ * beds alone can't tell, and it reads even when the frame shrinks.
+ */
+function drawTrellis(ctx, world) {
+  const seasonIdx = seasonOf(world.day);
+  const y = GRID.y + 4;
+  ctx.save();
+  if (seasonIdx === 3) {
+    ctx.strokeStyle = 'rgba(110,90,70,0.85)';
+    ctx.lineWidth = 2;
+    for (let x = 336; x < 1200; x += 42) {
+      ctx.beginPath();
+      ctx.moveTo(x, y + 13);
+      ctx.quadraticCurveTo(x + 10, y + 1, x + 22, y + 9);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.fillRect(330, y - 3, 876, 3);
+    ctx.restore();
+    return;
+  }
+  ctx.strokeStyle = '#3e7d2c';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  for (let x = 330; x <= 1206; x += 12) {
+    const yy = y + 6 + Math.sin(x / 34) * 4;
+    if (x === 330) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+  }
+  ctx.stroke();
+  const blooms = seasonIdx === 0
+    ? ['#f8bbd0', '#ffffff']
+    : seasonIdx === 2
+      ? ['#e07b39', '#f2b705']
+      : ['#ce93d8', '#fff59d'];
+  for (let i = 0; i < 30; i += 1) {
+    const lx = 342 + i * 29 + hash2(i, 61) * 10;
+    const ly = y + 6 + Math.sin(lx / 34) * 4 + (i % 2 ? 5 : -4);
+    if (i % 3 === 0) {
+      ctx.fillStyle = blooms[i % blooms.length];
+      ctx.beginPath(); ctx.arc(lx, ly, 3.8, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = i % 2 ? '#4e9a3e' : '#3e7d2c';
+      ctx.beginPath(); ctx.ellipse(lx, ly, 6, 3.4, i * 0.7, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * The wheelbarrow, parked against the bottom fence with the morning's
+ * pickings heaped in it — a pumpkin, tomatoes, a melon. In winter the
+ * heap wears a cap of snow. Pure place-dressing: it never moves, and
+ * at contact-sheet size it still reads as "someone works this garden".
+ */
+function drawWheelbarrow(ctx, world) {
+  const seasonIdx = seasonOf(world.day);
+  const bx = 1146;
+  const gy = 793;
+  shadow(ctx, bx, gy - 1, 62, 5, 0.18);
+  // Handles and a leg, behind the body.
+  ctx.strokeStyle = '#6d4c41';
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(bx + 32, gy - 18); ctx.lineTo(bx + 58, gy - 7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(bx + 4, gy - 15); ctx.lineTo(bx + 1, gy - 2); ctx.stroke();
+  // The heap first, so the body's rim overlaps its roots.
+  ctx.fillStyle = '#f08c1e';
+  ctx.beginPath(); ctx.arc(bx - 15, gy - 41, 12, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(120,50,0,0.5)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(bx - 15, gy - 41, 8, -1.2, 1.2); ctx.stroke();
+  ctx.fillStyle = '#e23b2e';
+  ctx.beginPath(); ctx.arc(bx + 5, gy - 45, 8.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.beginPath(); ctx.arc(bx + 2, gy - 48, 2.6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#7cb342';
+  ctx.beginPath(); ctx.ellipse(bx + 23, gy - 39, 11, 7.5, -0.2, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ef7d1a';
+  ctx.beginPath();
+  ctx.moveTo(bx - 33, gy - 47); ctx.lineTo(bx - 25, gy - 47); ctx.lineTo(bx - 29, gy - 34);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#3d9950';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(bx - 29, gy - 47); ctx.lineTo(bx - 32, gy - 52); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(bx - 29, gy - 47); ctx.lineTo(bx - 26, gy - 52); ctx.stroke();
+  if (seasonIdx === 3) {
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.beginPath(); ctx.ellipse(bx + 2, gy - 47, 30, 5, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  // The barrow body and its rim.
+  ctx.fillStyle = '#b5542c';
+  ctx.beginPath();
+  ctx.moveTo(bx - 46, gy - 34); ctx.lineTo(bx + 40, gy - 34);
+  ctx.lineTo(bx + 28, gy - 14); ctx.lineTo(bx - 34, gy - 14);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#8f3f1f';
+  ctx.fillRect(bx - 48, gy - 38, 90, 6);
+  // The wheel at the front.
+  ctx.fillStyle = '#37474f';
+  ctx.beginPath(); ctx.arc(bx - 44, gy - 9, 9, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#b0bec5';
+  ctx.beginPath(); ctx.arc(bx - 44, gy - 9, 3.4, 0, Math.PI * 2); ctx.fill();
+}
+
+/**
+ * A birdhouse on a pole in the right-hand margin, beside the beds —
+ * snow on its roof in winter, and a small blue bird on its perch
+ * whenever the weather is fair and the year is warm.
+ */
+function drawBirdhouse(ctx, world) {
+  const seasonIdx = seasonOf(world.day);
+  const px = 1254;
+  ctx.save();
+  shadow(ctx, px, 338, 14, 3.5, 0.16);
+  ctx.fillStyle = '#8d6e63';
+  ctx.fillRect(px - 2.5, 204, 5, 134);
+  // The house: warm red-brown boards, a dark roof, a round door.
+  ctx.fillStyle = '#b5542c';
+  ctx.fillRect(px - 16, 178, 32, 28);
+  ctx.fillStyle = '#7a3b1e';
+  ctx.fillRect(px - 16, 178, 32, 4);
+  ctx.beginPath();
+  ctx.moveTo(px - 19, 178); ctx.lineTo(px, 161); ctx.lineTo(px + 19, 178);
+  ctx.closePath(); ctx.fill();
+  if (seasonIdx === 3) {
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.beginPath();
+    ctx.moveTo(px - 19, 178); ctx.lineTo(px, 161); ctx.lineTo(px + 19, 178);
+    ctx.lineTo(px + 12, 178); ctx.lineTo(px, 166); ctx.lineTo(px - 12, 178);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = '#2d2a1e';
+  ctx.beginPath(); ctx.arc(px, 193, 5.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#6d4c41';
+  ctx.fillRect(px - 7, 202, 14, 3);
+  // The tenant, on fair warm days.
+  if (seasonIdx !== 3 && weatherToday(world) === 'sunny') {
+    ctx.fillStyle = '#5b8dd9';
+    ctx.beginPath(); ctx.ellipse(px + 9, 199, 6.5, 4.6, -0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(px + 14, 195, 3.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f2b705';
+    ctx.beginPath();
+    ctx.moveTo(px + 17, 195); ctx.lineTo(px + 20.5, 196.5); ctx.lineTo(px + 17, 198);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#3a6db5';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.moveTo(px + 3, 200); ctx.lineTo(px - 2, 203); ctx.stroke();
   }
   ctx.restore();
 }
@@ -1072,6 +1236,7 @@ export function draw(ctx, world, screen, ui) {
   }
 
   drawFence(ctx, world);
+  drawTrellis(ctx, world);
   drawFieldTexture(ctx, world);
 
   for (let row = 0; row < GRID.rows; row += 1) {
@@ -1081,6 +1246,8 @@ export function draw(ctx, world, screen, ui) {
   }
   drawParticles(ctx, world);
   drawCritters(ctx, world);
+  drawWheelbarrow(ctx, world);
+  drawBirdhouse(ctx, world);
   if (screen === SCREEN_PLAY || screen === SCREEN_PAUSE) drawGardener(ctx, world);
 
   drawSidePanel(ctx, world);

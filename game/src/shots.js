@@ -181,8 +181,10 @@ function stageSummer(world) {
   growFor(world, 25);
   // A second wind for the laggards, so the beds read lush, not patchy:
   // every surviving sprout is lifted into clear growth, deterministically.
+  // Season six lifts them past the sprout stage altogether — a stage-2
+  // stalk or bush fills its bed in a way a stage-1 sprout never does.
   world.plots.forEach((plot, i) => {
-    if (plot.crop && plot.growth < 0.3) plot.growth = 0.34 + (i % 4) * 0.08;
+    if (plot.crop && plot.growth < 0.46) plot.growth = 0.46 + (i % 4) * 0.07;
   });
   stageSparkles(world, 4, 0);
   world.weather[world.day - 1] = 'sunny'; // golden light for the action shot
@@ -200,10 +202,10 @@ function stageAutumn(world) {
   // Leave most crops ripe and glowing; harvest a basketful first — six
   // beds picked, not ten, so the frame stays full of standing produce.
   harvestPicks(world, [[0, 0], [1, 0], [3, 0], [0, 1], [2, 1], [4, 1]]);
-  // Two of the picked beds are already re-sown with autumn pumpkins,
+  // Three of the picked beds are already re-sown with autumn pumpkins,
   // swelling nicely — a working garden never sits empty for long.
   world.tool = 'plant';
-  for (const [col, row, g] of [[3, 0, 0.85], [2, 1, 0.8]]) {
+  for (const [col, row, g] of [[3, 0, 0.85], [2, 1, 0.8], [1, 0, 0.82]]) {
     world.selectedSeed = 'pumpkin';
     world.cursor = { col, row };
     useTool(world);
@@ -218,7 +220,9 @@ function stageAutumn(world) {
   stageSparkles(world, 3, 0);
   stageSparkles(world, 2, 1);
   world.tool = 'harvest';
-  world.cursor = { col: 2, row: 0 };
+  // She stands on the bed she has just picked — basket in hand, its
+  // sparkles still hanging — instead of hiding a READY label mid-frame.
+  world.cursor = { col: 0, row: 0 };
   world.message = 'Autumn — pumpkins in season, and the basket is full!';
   world.messageT = 99;
   return { screen: SCREEN_PLAY, best: 0 };
@@ -237,17 +241,28 @@ function stageWinter(world) {
   plantPattern(world);
   waterAll(world);
   growFor(world, 185, true); // autumn growing weather, into winter's dawn
-  // The back row went in last: hold it young and frosty, never bare.
+  // The back row went in last: hold it young and frosty, never bare —
+  // and, since season six, a touch fuller, so the row reads as young
+  // plants under the snow rather than dark soil with specks on it.
   for (let col = 0; col < GRID.cols; col += 1) {
     const plot = world.plots[3 * GRID.cols + col];
-    if (plot.crop) plot.growth = Math.min(plot.growth, 0.3 + col * 0.05);
+    if (plot.crop) plot.growth = Math.min(plot.growth, 0.38 + col * 0.05);
   }
   // A few last picks for the basket; the rest stand frosty in the snow.
   harvestPicks(world, [[1, 0], [4, 0], [2, 1]]);
+  // One picked bed is already re-sown — a hardy carrot standing young
+  // in the snow, so only two beds in the frame sit empty.
+  world.tool = 'plant';
+  world.selectedSeed = 'carrot';
+  world.cursor = { col: 2, row: 1 };
+  useTool(world);
+  const resown = world.plots[1 * GRID.cols + 2];
+  if (resown.crop) resown.growth = 0.5;
   for (const plot of world.plots) plot.pollinated = false; // bees are home
   world.weather[world.day - 1] = 'cloudy'; // pale winter light
   world.tool = 'harvest';
-  world.cursor = { col: 3, row: 1 };
+  // Beside the ripe tomatoes, not on top of a READY label.
+  world.cursor = { col: 0, row: 1 };
   world.message = 'Winter — frost slows the last crops. Nearly the year\'s end.';
   world.messageT = 99;
   return { screen: SCREEN_PLAY, best: 0 };
