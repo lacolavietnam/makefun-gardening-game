@@ -63,24 +63,28 @@ export const SEASONS = [
   {
     name: 'Spring', icon: '🌸', color: '#7ec850', light: '#bfe8a4', sky: '#aee3f5',
     field: '#79bd58', hill1: '#8fd07a', hill2: '#a9e091',
+    tree: '#4e9a3e', treeDark: '#3a7d2e',
     plotA: '#6db353', plotB: '#63a84b',
     tint: 'rgba(190,240,170,0.07)', climate: 1.1,
   },
   {
     name: 'Summer', icon: '☀️', color: '#f2b705', light: '#ffe08a', sky: '#8fd4ff',
     field: '#6db84e', hill1: '#84cc68', hill2: '#9bda80',
+    tree: '#3f8f33', treeDark: '#2f7026',
     plotA: '#5da244', plotB: '#54963e',
     tint: 'rgba(255,214,90,0.08)', climate: 1.25,
   },
   {
     name: 'Autumn', icon: '🍂', color: '#e07b39', light: '#f7c08a', sky: '#f2c98f',
     field: '#a8a04e', hill1: '#bc9a52', hill2: '#cdb068',
+    tree: '#c47b33', treeDark: '#a35f24',
     plotA: '#97913f', plotB: '#8a8438',
     tint: 'rgba(230,140,50,0.13)', climate: 1.0,
   },
   {
     name: 'Winter', icon: '❄️', color: '#7fb3d5', light: '#cfe6f5', sky: '#d7e6f2',
     field: '#a9c6a4', hill1: '#c3d8bd', hill2: '#d8e8d2',
+    tree: '#8fae94', treeDark: '#74937b',
     plotA: '#9fbf9a', plotB: '#94b48e',
     tint: 'rgba(190,215,240,0.16)', climate: 0.6,
   },

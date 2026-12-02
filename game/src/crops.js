@@ -12,6 +12,13 @@ function leaf(ctx, x, y, rx, ry, rot, color) {
   ctx.beginPath();
   ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
   ctx.fill();
+  // A pale vein down the middle — the little line that makes a leaf a leaf.
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(-rx * 0.8, 0);
+  ctx.lineTo(rx * 0.8, 0);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -26,14 +33,23 @@ function stem(ctx, cx, baseY, h, color) {
 }
 
 function fruit(ctx, x, y, r, color, highlight = true) {
+  // A shaded crescent along the bottom gives the fruit its roundness.
+  ctx.fillStyle = 'rgba(0,0,0,0.16)';
+  ctx.beginPath();
+  ctx.arc(x, y + r * 0.14, r * 0.98, 0, Math.PI * 2);
+  ctx.fill();
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
   if (highlight) {
-    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
     ctx.beginPath();
-    ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.28, 0, Math.PI * 2);
+    ctx.arc(x - r * 0.32, y - r * 0.34, r * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.beginPath();
+    ctx.arc(x + r * 0.1, y - r * 0.5, r * 0.16, 0, Math.PI * 2);
     ctx.fill();
   }
 }
@@ -60,6 +76,16 @@ function drawVine(ctx, crop, stage, cx, baseY, s) {
   leaf(ctx, cx - 12, baseY - h * 0.45, 13, 6, -0.6, crop.leaf);
   leaf(ctx, cx + 12, baseY - h * 0.6, 13, 6, 0.6, crop.leaf);
   leaf(ctx, cx - 8, baseY - h * 0.85, 10, 5, -0.4, crop.leaf);
+  leaf(ctx, cx + 9, baseY - h * 0.28, 11, 5, 0.9, crop.leaf);
+  leaf(ctx, cx - 15, baseY - h * 0.68, 9, 4.5, -1.0, crop.leaf);
+  // A curling tendril reaching off the top leaf — vines wander.
+  ctx.strokeStyle = crop.leaf;
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(cx - 8, baseY - h * 0.85);
+  ctx.quadraticCurveTo(cx - 20, baseY - h * 0.95, cx - 16, baseY - h * 1.04);
+  ctx.quadraticCurveTo(cx - 13, baseY - h * 1.08, cx - 11, baseY - h * 1.02);
+  ctx.stroke();
   if (stage >= 3) {
     // Little yellow blossoms among the leaves — the flowers the bees
     // come for, open just before the fruit sets.
@@ -80,15 +106,21 @@ function drawVine(ctx, crop, stage, cx, baseY, s) {
   if (stage >= 4) {
     fruit(ctx, cx, baseY - h - 4, s * 0.17, crop.color);
     fruit(ctx, cx + 16, baseY - h * 0.35, s * 0.13, crop.color);
+    fruit(ctx, cx - 19, baseY - h * 0.3, s * 0.11, crop.color);
+    fruit(ctx, cx + 3, baseY - h * 0.58, s * 0.1, crop.color);
   }
 }
 
 function drawRoot(ctx, crop, stage, cx, baseY, s) {
   if (stage === 0) { seedDots(ctx, crop.color, cx, baseY); return; }
   const h = s * (0.3 + stage * 0.12);
-  for (const [dx, rot] of [[-9, -0.7], [0, 0], [9, 0.7]]) {
-    leaf(ctx, cx + dx, baseY - h * 0.6, 7, h * 0.45, rot, crop.leaf);
+  // A little mound of soil the root is shouldering its way out of.
+  ctx.fillStyle = 'rgba(0,0,0,0.13)';
+  ctx.beginPath(); ctx.ellipse(cx, baseY + 1, 15, 5, 0, 0, Math.PI * 2); ctx.fill();
+  for (const [dx, rot] of [[-13, -0.9], [-5, -0.35], [4, 0.3], [12, 0.85]]) {
+    leaf(ctx, cx + dx, baseY - h * 0.55, 7.5, h * 0.48, rot, crop.leaf);
   }
+  leaf(ctx, cx, baseY - h * 0.72, 6.5, h * 0.4, 0, crop.leaf);
   if (stage >= 2) {
     // Carrot top poking out of the soil.
     ctx.fillStyle = crop.color;
@@ -139,6 +171,14 @@ function drawRound(ctx, crop, stage, cx, baseY, s) {
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(cx, baseY - 10, s * 0.24, -1.2, 1.2); ctx.stroke();
     ctx.beginPath(); ctx.arc(cx, baseY - 10, s * 0.24, Math.PI - 1.2, Math.PI + 1.2); ctx.stroke();
+    // A curly stem on top and a younger pumpkin alongside.
+    ctx.strokeStyle = '#6d4c1f';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx, baseY - 10 - s * 0.24);
+    ctx.quadraticCurveTo(cx + 5, baseY - 16 - s * 0.24, cx + 10, baseY - 12 - s * 0.24);
+    ctx.stroke();
+    fruit(ctx, cx + s * 0.34, baseY - 6, s * 0.13, crop.color);
   }
 }
 
@@ -155,7 +195,8 @@ function drawFlower(ctx, crop, stage, cx, baseY, s) {
     ctx.beginPath(); ctx.ellipse(cx, headY, 7, 10, 0, 0, Math.PI * 2); ctx.fill();
     return;
   }
-  // Open sunflower: yellow petals around a brown centre.
+  // Open sunflower: two rings of petals around a brown centre — a
+  // shorter, deeper-gold inner ring tucked inside the long outer one.
   const petals = 12;
   ctx.fillStyle = crop.color;
   for (let i = 0; i < petals; i += 1) {
@@ -163,6 +204,13 @@ function drawFlower(ctx, crop, stage, cx, baseY, s) {
     const px = cx + Math.cos(a) * s * 0.22;
     const py = headY + Math.sin(a) * s * 0.22;
     ctx.beginPath(); ctx.ellipse(px, py, s * 0.13, s * 0.07, a, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.fillStyle = '#f9a825';
+  for (let i = 0; i < petals; i += 1) {
+    const a = ((i + 0.5) / petals) * Math.PI * 2;
+    const px = cx + Math.cos(a) * s * 0.15;
+    const py = headY + Math.sin(a) * s * 0.15;
+    ctx.beginPath(); ctx.ellipse(px, py, s * 0.08, s * 0.045, a, 0, Math.PI * 2); ctx.fill();
   }
   fruit(ctx, cx, headY, s * (stage >= 4 ? 0.17 : 0.13), '#6d4c1f', false);
   if (stage >= 4) {
@@ -188,8 +236,18 @@ function drawBerry(ctx, crop, stage, cx, baseY, s) {
   }
   if (stage >= 3) fruit(ctx, cx - 12, baseY - 6, s * 0.09, crop.color);
   if (stage >= 4) {
+    // A runner reaching out with a baby plant at its tip.
+    ctx.strokeStyle = crop.leaf;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(cx + 12, baseY - 2);
+    ctx.quadraticCurveTo(cx + 24, baseY + 2, cx + 30, baseY - 4);
+    ctx.stroke();
+    leaf(ctx, cx + 31, baseY - 7, 6, 3.5, 0.4, crop.leaf);
     fruit(ctx, cx + 11, baseY - 5, s * 0.12, crop.color);
     fruit(ctx, cx - 2, baseY - 8, s * 0.13, crop.color);
+    fruit(ctx, cx - 19, baseY - 4, s * 0.1, crop.color);
+    fruit(ctx, cx + 18, baseY - 9, s * 0.09, crop.color);
     // Strawberry seeds.
     ctx.fillStyle = '#ffe082';
     for (const [dx, dy] of [[-4, -10], [0, -6], [3, -11]]) {
@@ -227,12 +285,22 @@ function drawStalk(ctx, crop, stage, cx, baseY, s) {
     ctx.stroke();
   }
   if (stage >= 3) {
-    // One golden ear in its husk, low on the stalk.
+    // One golden ear in its husk, low on the stalk — kernels dotted
+    // down its face and pale silk spilling from the tip.
     ctx.save();
     ctx.translate(cx + 9, baseY - h * 0.42);
     ctx.rotate(0.5);
     ctx.fillStyle = crop.color;
     ctx.beginPath(); ctx.ellipse(0, 0, 6, 13, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e8a90c';
+    for (const [kx, ky] of [[-2.5, -6], [2.5, -6], [0, -1], [-2.5, 4], [2.5, 4]]) {
+      ctx.beginPath(); ctx.arc(kx, ky, 1.3, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.strokeStyle = '#f3e2a0';
+    ctx.lineWidth = 1.4;
+    for (const dx of [-3, 0, 3]) {
+      ctx.beginPath(); ctx.moveTo(dx * 0.4, -12); ctx.lineTo(dx, -19); ctx.stroke();
+    }
     ctx.fillStyle = crop.leaf;
     ctx.beginPath(); ctx.moveTo(-6, 6); ctx.lineTo(0, 16); ctx.lineTo(6, 6); ctx.closePath(); ctx.fill();
     ctx.restore();
@@ -272,6 +340,13 @@ function drawMelon(ctx, crop, stage, cx, baseY, s) {
   ctx.stroke();
   if (stage === 2) {
     fruit(ctx, cx - 8, baseY - 6, s * 0.1, '#aed581', false);
+    // A yellow melon blossom open beside the young fruit.
+    ctx.fillStyle = '#ffeb3b';
+    for (const [ox, oy] of [[-3.5, 0], [3.5, 0], [0, -3.5], [0, 3.5]]) {
+      ctx.beginPath(); ctx.arc(cx + 16 + ox, baseY - 8 + oy, 2.6, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#f9a825';
+    ctx.beginPath(); ctx.arc(cx + 16, baseY - 8, 1.8, 0, Math.PI * 2); ctx.fill();
     return;
   }
   // The melon itself: a striped green oval resting on the soil.
