@@ -1,6 +1,7 @@
 // How each crop looks at each growth stage, drawn entirely in code.
 // drawCrop(ctx, cropKey, stage, cx, baseY, size) draws the plant rooted at
-// (cx, baseY); size is roughly the plant's height in pixels.
+// (cx, baseY); size is roughly the plant's height in pixels. Seven crops,
+// seven silhouettes, so a bed reads at a glance at every stage.
 import { CROPS } from './config.js';
 
 function leaf(ctx, x, y, rx, ry, rot, color) {
@@ -37,15 +38,16 @@ function fruit(ctx, x, y, r, color, highlight = true) {
   }
 }
 
-function drawVine(ctx, crop, stage, cx, baseY, s) {
-  if (stage === 0) {
-    // A seed mound: three dots in the soil.
-    ctx.fillStyle = crop.color;
-    for (const [dx, dy, r] of [[-6, -2, 3], [4, -3, 3], [0, -6, 2.5]]) {
-      ctx.beginPath(); ctx.arc(cx + dx, baseY + dy, r, 0, Math.PI * 2); ctx.fill();
-    }
-    return;
+/** The little seed dots every crop starts as (colour varies by crop). */
+function seedDots(ctx, color, cx, baseY) {
+  ctx.fillStyle = color;
+  for (const [dx, dy, r] of [[-6, -2, 3], [4, -3, 3], [0, -6, 2.5]]) {
+    ctx.beginPath(); ctx.arc(cx + dx, baseY + dy, r, 0, Math.PI * 2); ctx.fill();
   }
+}
+
+function drawVine(ctx, crop, stage, cx, baseY, s) {
+  if (stage === 0) { seedDots(ctx, crop.color, cx, baseY); return; }
   if (stage === 1) {
     leaf(ctx, cx - 7, baseY - 8, 8, 4, -0.5, crop.leaf);
     leaf(ctx, cx + 7, baseY - 8, 8, 4, 0.5, crop.leaf);
@@ -69,13 +71,7 @@ function drawVine(ctx, crop, stage, cx, baseY, s) {
 }
 
 function drawRoot(ctx, crop, stage, cx, baseY, s) {
-  if (stage === 0) {
-    ctx.fillStyle = crop.color;
-    for (const [dx, dy, r] of [[-5, -2, 3], [5, -3, 3], [0, -6, 2.5]]) {
-      ctx.beginPath(); ctx.arc(cx + dx, baseY + dy, r, 0, Math.PI * 2); ctx.fill();
-    }
-    return;
-  }
+  if (stage === 0) { seedDots(ctx, crop.color, cx, baseY); return; }
   const h = s * (0.3 + stage * 0.12);
   for (const [dx, rot] of [[-9, -0.7], [0, 0], [9, 0.7]]) {
     leaf(ctx, cx + dx, baseY - h * 0.6, 7, h * 0.45, rot, crop.leaf);
@@ -104,13 +100,7 @@ function drawRoot(ctx, crop, stage, cx, baseY, s) {
 }
 
 function drawRound(ctx, crop, stage, cx, baseY, s) {
-  if (stage === 0) {
-    ctx.fillStyle = crop.color;
-    for (const [dx, dy, r] of [[-5, -2, 3], [5, -3, 3], [0, -6, 2.5]]) {
-      ctx.beginPath(); ctx.arc(cx + dx, baseY + dy, r, 0, Math.PI * 2); ctx.fill();
-    }
-    return;
-  }
+  if (stage === 0) { seedDots(ctx, crop.color, cx, baseY); return; }
   const h = s * (0.35 + stage * 0.13);
   stem(ctx, cx, baseY, h, crop.leaf);
   leaf(ctx, cx - 16, baseY - h * 0.5, 15, 7, -0.5, crop.leaf);
@@ -129,13 +119,7 @@ function drawRound(ctx, crop, stage, cx, baseY, s) {
 }
 
 function drawFlower(ctx, crop, stage, cx, baseY, s) {
-  if (stage === 0) {
-    ctx.fillStyle = '#8a6d3b';
-    for (const [dx, dy, r] of [[-5, -2, 3], [5, -3, 3], [0, -6, 2.5]]) {
-      ctx.beginPath(); ctx.arc(cx + dx, baseY + dy, r, 0, Math.PI * 2); ctx.fill();
-    }
-    return;
-  }
+  if (stage === 0) { seedDots(ctx, '#8a6d3b', cx, baseY); return; }
   const h = s * (0.5 + stage * 0.16);
   stem(ctx, cx, baseY, h, crop.leaf);
   leaf(ctx, cx - 12, baseY - h * 0.4, 12, 6, -0.6, crop.leaf);
@@ -166,13 +150,7 @@ function drawFlower(ctx, crop, stage, cx, baseY, s) {
 }
 
 function drawBerry(ctx, crop, stage, cx, baseY, s) {
-  if (stage === 0) {
-    ctx.fillStyle = crop.color;
-    for (const [dx, dy, r] of [[-5, -2, 3], [5, -3, 3], [0, -6, 2.5]]) {
-      ctx.beginPath(); ctx.arc(cx + dx, baseY + dy, r, 0, Math.PI * 2); ctx.fill();
-    }
-    return;
-  }
+  if (stage === 0) { seedDots(ctx, crop.color, cx, baseY); return; }
   const h = s * (0.3 + stage * 0.1);
   // Low bushy strawberry plant: three leafy mounds.
   for (const [dx, dy] of [[-14, -4], [0, -h * 0.5], [14, -4]]) {
@@ -196,6 +174,97 @@ function drawBerry(ctx, crop, stage, cx, baseY, s) {
   }
 }
 
+/** Corn: a tall jointed stalk with long drooping leaves and golden ears. */
+function drawStalk(ctx, crop, stage, cx, baseY, s) {
+  if (stage === 0) { seedDots(ctx, crop.color, cx, baseY); return; }
+  if (stage === 1) {
+    // Two thin blades.
+    ctx.strokeStyle = crop.leaf; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx, baseY); ctx.quadraticCurveTo(cx - 8, baseY - 12, cx - 12, baseY - 16); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx, baseY); ctx.quadraticCurveTo(cx + 8, baseY - 12, cx + 12, baseY - 16); ctx.stroke();
+    return;
+  }
+  const h = s * (0.62 + stage * 0.16);
+  stem(ctx, cx, baseY, h, crop.leaf);
+  // Stalk joints.
+  ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+  ctx.lineWidth = 1.5;
+  for (const f of [0.3, 0.55, 0.8]) {
+    ctx.beginPath(); ctx.moveTo(cx - 4, baseY - h * f); ctx.lineTo(cx + 5, baseY - h * f); ctx.stroke();
+  }
+  // Long drooping leaves.
+  for (const [f, dir] of [[0.35, -1], [0.55, 1], [0.75, -1]]) {
+    const ly = baseY - h * f;
+    ctx.strokeStyle = crop.leaf;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx, ly);
+    ctx.quadraticCurveTo(cx + dir * s * 0.28, ly - 4, cx + dir * s * 0.34, ly + s * 0.14);
+    ctx.stroke();
+  }
+  if (stage >= 3) {
+    // One golden ear in its husk, low on the stalk.
+    ctx.save();
+    ctx.translate(cx + 9, baseY - h * 0.42);
+    ctx.rotate(0.5);
+    ctx.fillStyle = crop.color;
+    ctx.beginPath(); ctx.ellipse(0, 0, 6, 13, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = crop.leaf;
+    ctx.beginPath(); ctx.moveTo(-6, 6); ctx.lineTo(0, 16); ctx.lineTo(6, 6); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  if (stage >= 4) {
+    // Second ear, and the tassel on top.
+    ctx.save();
+    ctx.translate(cx - 9, baseY - h * 0.6);
+    ctx.rotate(-0.5);
+    ctx.fillStyle = crop.color;
+    ctx.beginPath(); ctx.ellipse(0, 0, 6, 13, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = crop.leaf;
+    ctx.beginPath(); ctx.moveTo(-6, 6); ctx.lineTo(0, 16); ctx.lineTo(6, 6); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = '#d7a94f';
+    ctx.lineWidth = 2.5;
+    for (const dx of [-6, 0, 6]) {
+      ctx.beginPath(); ctx.moveTo(cx, baseY - h); ctx.lineTo(cx + dx, baseY - h - 9); ctx.stroke();
+    }
+  }
+}
+
+/** Melon: a sprawling ground vine whose striped fruit swells on the soil. */
+function drawMelon(ctx, crop, stage, cx, baseY, s) {
+  if (stage === 0) { seedDots(ctx, '#a1887f', cx, baseY); return; }
+  // Sprawling leaves hug the ground at every stage past the seed.
+  for (const [dx, dy, rot] of [[-20, -3, -0.4], [-7, -6, 0.2], [8, -5, -0.2], [21, -3, 0.5]]) {
+    leaf(ctx, cx + dx, baseY + dy, 10 + stage, 6, rot, crop.leaf);
+  }
+  if (stage === 1) return;
+  // A curling tendril.
+  ctx.strokeStyle = crop.leaf;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx + 14, baseY - 4);
+  ctx.quadraticCurveTo(cx + 24, baseY - 14, cx + 19, baseY - 18);
+  ctx.stroke();
+  if (stage === 2) {
+    fruit(ctx, cx - 8, baseY - 6, s * 0.1, '#aed581', false);
+    return;
+  }
+  // The melon itself: a striped green oval resting on the soil.
+  const r = s * (stage >= 4 ? 0.3 : 0.22);
+  ctx.save();
+  ctx.translate(cx - 4, baseY - r * 0.55);
+  ctx.fillStyle = crop.color;
+  ctx.beginPath(); ctx.ellipse(0, 0, r * 1.25, r * 0.8, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#33691e';
+  ctx.lineWidth = 2.5;
+  for (const f of [-0.55, 0, 0.55]) {
+    ctx.beginPath(); ctx.ellipse(f * r, 0, r * 0.32, r * 0.78, 0, -1.1, 1.1); ctx.stroke();
+  }
+  ctx.restore();
+  if (stage >= 4) fruit(ctx, cx + s * 0.3, baseY - 5, s * 0.11, '#aed581', false);
+}
+
 /** Draw one crop plant, rooted at (cx, baseY). */
 export function drawCrop(ctx, cropKey, stage, cx, baseY, size) {
   const crop = CROPS[cropKey];
@@ -205,6 +274,8 @@ export function drawCrop(ctx, cropKey, stage, cx, baseY, size) {
   else if (crop.kind === 'root') drawRoot(ctx, crop, stage, cx, baseY, size);
   else if (crop.kind === 'round') drawRound(ctx, crop, stage, cx, baseY, size);
   else if (crop.kind === 'flower') drawFlower(ctx, crop, stage, cx, baseY, size);
+  else if (crop.kind === 'stalk') drawStalk(ctx, crop, stage, cx, baseY, size);
+  else if (crop.kind === 'melon') drawMelon(ctx, crop, stage, cx, baseY, size);
   else drawBerry(ctx, crop, stage, cx, baseY, size);
   ctx.restore();
 }
@@ -228,8 +299,8 @@ export function drawSeedPacket(ctx, cropKey, x, y, w, h) {
   ctx.closePath();
   ctx.fill();
   ctx.fillStyle = '#5d4037';
-  ctx.font = `bold ${Math.max(9, h * 0.22)}px sans-serif`;
+  ctx.font = `bold ${Math.max(8, h * 0.2)}px sans-serif`;
   ctx.textAlign = 'center';
-  ctx.fillText(crop.name.slice(0, 6), x + w / 2, y + h - 4);
+  ctx.fillText(crop.name.slice(0, 6), x + w / 2, y + h - 3);
   ctx.restore();
 }

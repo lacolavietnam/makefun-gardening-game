@@ -63,6 +63,8 @@ export function playSound(name) {
     case 'dig': noise(0.14, 0.14, 0, 500); tone(120, 0.12, 'triangle', 0.1, 60); break;
     case 'plant': tone(520, 0.1, 'sine', 0.1, 780); tone(780, 0.12, 'sine', 0.08, 1040, 0.07); break;
     case 'water': noise(0.35, 0.1, 0, 2400); tone(900, 0.3, 'sine', 0.03, 500); break;
+    case 'feed': noise(0.12, 0.09, 0, 800); tone(740, 0.1, 'sine', 0.09, 1180); tone(1180, 0.14, 'sine', 0.07, 1560, 0.08); break;
+    case 'sparkle': [1047, 1319, 1568].forEach((f, i) => tone(f, 0.12, 'sine', 0.08, null, i * 0.07)); break;
     case 'harvest': tone(660, 0.09, 'triangle', 0.12); tone(880, 0.12, 'triangle', 0.12, null, 0.08); tone(1320, 0.16, 'sine', 0.08, null, 0.16); break;
     case 'coin': tone(988, 0.08, 'square', 0.05); tone(1319, 0.18, 'square', 0.05, null, 0.07); break;
     case 'order': [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.14, 'triangle', 0.1, null, i * 0.09)); break;

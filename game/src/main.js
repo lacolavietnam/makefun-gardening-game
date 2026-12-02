@@ -10,8 +10,8 @@ import {
 } from './render.js';
 import { stageShot } from './shots.js';
 import {
-  EVENT_DAY_END, EVENT_GAME_OVER, buySeed, createWorld, cycleSeed,
-  moveCursor, stepWorld, useTool,
+  EVENT_DAY_END, EVENT_GAME_OVER, buyFertilizer, buySeed, createWorld,
+  cycleSeed, moveCursor, rankOf, score, stepWorld, useTool,
 } from './world.js';
 
 const canvas = document.getElementById('game');
@@ -32,6 +32,7 @@ const input = createInput(canvas);
 let screen = SCREEN_TITLE;
 let ui = { hover: null, best, muted: false };
 let lastTime = performance.now();
+let lastRank = rankOf(world);
 
 function fitCanvas() {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -47,7 +48,7 @@ function announce(text) {
 }
 
 function saveBest() {
-  const s = world.coins + world.harvestedTotal * 5;
+  const s = score(world);
   if (s > best) {
     best = s;
     ui.best = best;
@@ -72,9 +73,16 @@ function handleClick(p) {
 
   if (world.shopOpen) {
     const bought = shopRowAt(p.x, p.y);
+    if (bought === 'fertilizer') {
+      const sound = buyFertilizer(world);
+      if (sound) playSound(sound);
+      announce(world.message);
+      return;
+    }
     if (bought) {
       const sound = buySeed(world, bought);
       if (sound) playSound(sound);
+      announce(world.message);
       return;
     }
     world.shopOpen = false;
@@ -130,6 +138,7 @@ function handleKey(code) {
     case 'Digit3': world.tool = 'water'; playSound('click'); break;
     case 'Digit4': world.tool = 'harvest'; playSound('click'); break;
     case 'Digit5': world.tool = 'weed'; playSound('click'); break;
+    case 'Digit6': world.tool = 'feed'; playSound('click'); break;
     case 'KeyQ': cycleSeed(world, 1); playSound('click'); break;
     case 'KeyB': world.shopOpen = !world.shopOpen; playSound('click'); break;
     case 'KeyW': case 'ArrowUp': moveCursor(world, 0, -1); break;
@@ -162,6 +171,13 @@ function frame(now) {
     const events = stepWorld(world, dt);
     if (events & EVENT_DAY_END) {
       saveBest();
+      // A rank earned overnight is worth a little fanfare at dawn.
+      const rank = rankOf(world);
+      if (rank !== lastRank) {
+        lastRank = rank;
+        announce(`Rank up! You are now a ${rank}.`);
+        playSound('sparkle');
+      }
       if (events & EVENT_GAME_OVER) {
         screen = SCREEN_OVER;
         playSound('season');

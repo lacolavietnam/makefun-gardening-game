@@ -1,7 +1,7 @@
 // Keyboard + mouse input. The handler owns the listeners and exposes a
 // small queue of intents; main.js consumes them once per frame so a single
 // keypress never fires twice.
-import { GRID, plotAt } from './config.js';
+import { VIEW, plotAt } from './config.js';
 
 export function createInput(canvas) {
   const input = {
@@ -14,8 +14,8 @@ export function createInput(canvas) {
   const scale = (event) => {
     const rect = canvas.getBoundingClientRect();
     return {
-      x: ((event.clientX - rect.left) / rect.width) * 1280,
-      y: ((event.clientY - rect.top) / rect.height) * 800,
+      x: ((event.clientX - rect.left) / rect.width) * VIEW.width,
+      y: ((event.clientY - rect.top) / rect.height) * VIEW.height,
     };
   };
 
@@ -54,5 +54,3 @@ export function hoverPlot(input) {
   if (!input.mouse.inside) return null;
   return plotAt(input.mouse.x, input.mouse.y);
 }
-
-export { GRID };

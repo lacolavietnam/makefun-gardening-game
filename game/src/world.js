@@ -2,9 +2,12 @@
 // audio, no DOM. The renderer reads this state; input and the screenshot
 // stager drive it through the exported actions.
 import {
-  CROPS, CROP_KEYS, DAY_SECONDS, DAYS_PER_SEASON, GRID, MOISTURE_DECAY,
-  MOISTURE_NEED, PEST_CHANCE_PER_DAY, SEASONS, START_COINS, START_SEEDS,
-  TOTAL_DAYS, WEED_CHANCE_PER_DAY, growthRate, seasonOf, stageOf,
+  CLOUDY_DECAY_FACTOR, COMPOST_PER_FERTILIZER, CROPS, CROP_KEYS, DAY_SECONDS,
+  DAYS_PER_SEASON, FERTILIZER_GROWTH_BONUS, FERTILIZER_PRICE,
+  FERTILIZER_SELL_BONUS, GRID, MOISTURE_DECAY, MOISTURE_NEED,
+  PEST_CHANCE_PER_DAY, RAIN_GAIN, SEASONS, START_COINS, START_FERTILIZER,
+  START_SEEDS, TOTAL_DAYS, WEED_CHANCE_PER_DAY, growthRate, rankForScore,
+  seasonOf, stageOf,
 } from './config.js';
 import { int, mulberry32, pick, shuffle } from './random.js';
 
@@ -13,7 +16,7 @@ export const EVENT_GAME_OVER = 2;
 export const EVENT_ORDER_DONE = 4;
 
 function blankPlot() {
-  return { tilled: false, crop: null, growth: 0, moisture: 0, weed: false, pest: false };
+  return { tilled: false, crop: null, growth: 0, moisture: 0, weed: false, pest: false, fertilized: false };
 }
 
 function newOrders(rng) {
@@ -27,6 +30,16 @@ function newOrders(rng) {
   }));
 }
 
+/** The whole year's weather, drawn up front so the forecast never lies. */
+function drawWeather(rng) {
+  const year = [];
+  for (let d = 0; d < TOTAL_DAYS; d += 1) {
+    const roll = rng();
+    year.push(roll < 0.55 ? 'sunny' : roll < 0.8 ? 'cloudy' : 'rainy');
+  }
+  return year;
+}
+
 /** Fresh world for a seed (7 is the screenshot seed). */
 export function createWorld(seed = 7) {
   const rng = mulberry32(seed);
@@ -37,8 +50,11 @@ export function createWorld(seed = 7) {
     rng,
     day: 1,
     dayTime: 0,
+    weather: drawWeather(rng),
     coins: START_COINS,
     seeds: { ...START_SEEDS },
+    fertilizer: START_FERTILIZER,
+    compost: 0,
     harvest: Object.fromEntries(CROP_KEYS.map((k) => [k, 0])),
     harvestedTotal: 0,
     earned: 0,
@@ -54,7 +70,7 @@ export function createWorld(seed = 7) {
     particles: [],
     message: 'Welcome to Sunpatch Garden!',
     messageT: 0,
-    stats: { planted: 0, watered: 0, harvested: 0, weeded: 0 },
+    stats: { planted: 0, watered: 0, harvested: 0, weeded: 0, fed: 0 },
     over: false,
     daySummary: null,
     seasonAnnounced: 0,
@@ -72,8 +88,21 @@ export function seasonName(world) {
   return SEASONS[seasonOf(world.day)].name;
 }
 
+/** Today's weather key, and tomorrow's (the forecast); null past the year. */
+export function weatherToday(world) {
+  return world.weather[world.day - 1] ?? 'sunny';
+}
+export function weatherTomorrow(world) {
+  return world.weather[world.day] ?? null;
+}
+
 export function score(world) {
   return world.coins + world.harvestedTotal * 5;
+}
+
+/** The gardener's current rank title. */
+export function rankOf(world) {
+  return rankForScore(score(world));
 }
 
 function plotAt(world, col, row) {
@@ -162,6 +191,20 @@ export function useTool(world) {
     say(world, plot.crop ? `Watered the ${CROPS[plot.crop].name}.` : 'Soil soaked.');
     return 'water';
   }
+  if (world.tool === 'feed') {
+    if (!plot.crop) { say(world, 'Fertilizer feeds a growing crop — plant first.'); return 'error'; }
+    if (plot.fertilized) { say(world, 'This crop is already fed and gleaming.'); return 'error'; }
+    if (world.fertilizer <= 0) {
+      say(world, 'Out of fertilizer — buy a bag in the shop (B), or compost 3 weeds.');
+      return 'error';
+    }
+    world.fertilizer -= 1;
+    plot.fertilized = true;
+    world.stats.fed += 1;
+    burst(world, cx, cy - 30, '#ffd54f', 12, 50);
+    say(world, `${CROPS[plot.crop].name} fed — grows faster, sells richer!`);
+    return 'feed';
+  }
   if (world.tool === 'harvest') {
     if (!plot.crop) { say(world, 'Nothing to harvest here.'); return 'error'; }
     if (stageOf(plot.growth) < 4) {
@@ -169,7 +212,8 @@ export function useTool(world) {
       return 'error';
     }
     const key = plot.crop;
-    const price = CROPS[key].sellPrice;
+    const fed = plot.fertilized;
+    const price = fed ? Math.round(CROPS[key].sellPrice * FERTILIZER_SELL_BONUS) : CROPS[key].sellPrice;
     world.harvest[key] += 1;
     world.harvestedTotal += 1;
     world.coins += price;
@@ -179,32 +223,58 @@ export function useTool(world) {
     burst(world, cx, cy - 30, '#ffd54f', 14, 70);
     plot.crop = null;
     plot.growth = 0;
+    plot.fertilized = false;
     plot.moisture = Math.max(plot.moisture - 20, 0);
     // Orders fill up as the basket does.
+    let orderJustDone = false;
     for (const order of world.orders) {
       if (!order.done && order.crop === key) {
         order.have += 1;
         if (order.have >= order.need) {
           order.done = true;
+          orderJustDone = true;
           world.coins += order.reward;
           world.earned += order.reward;
           world.dayEarned += order.reward;
-          say(world, `Order complete: ${order.need} ${CROPS[key].name} — bonus +${order.reward} coins!`);
-          return 'order';
         }
       }
     }
-    say(world, `Harvested a ${CROPS[key].name} (+${price} coins).`);
+    if (orderJustDone) {
+      // A full board earns a fresh one at once: there is always a goal.
+      if (world.orders.every((o) => o.done)) {
+        world.orders = newOrders(world.rng);
+        say(world, 'Every order filled — fresh orders posted!');
+      } else {
+        say(world, `Order complete — bonus coins in the purse!`);
+      }
+      return 'order';
+    }
+    say(world, fed
+      ? `Harvested a prize ${CROPS[key].name} (+${price} coins, fertilizer bonus!).`
+      : `Harvested a ${CROPS[key].name} (+${price} coins).`);
     return 'harvest';
   }
   if (world.tool === 'weed') {
     if (!plot.weed && !plot.pest) { say(world, 'No weeds or pests here.'); return 'error'; }
     const hadPest = plot.pest;
+    const hadWeed = plot.weed;
     plot.weed = false;
     plot.pest = false;
     world.stats.weeded += 1;
     burst(world, cx, cy - 10, hadPest ? '#8e24aa' : '#558b2f', 10, 50);
-    say(world, hadPest ? 'Pests chased off!' : 'Weeds pulled.');
+    if (hadWeed && !hadPest) {
+      // Weeds go on the compost heap; a full heap ripens into fertilizer.
+      world.compost += 1;
+      if (world.compost >= COMPOST_PER_FERTILIZER) {
+        world.compost -= COMPOST_PER_FERTILIZER;
+        world.fertilizer += 1;
+        say(world, 'The compost heap ripened — +1 fertilizer bag!');
+        return 'sparkle';
+      }
+      say(world, `Weeds pulled — onto the compost heap (${world.compost}/${COMPOST_PER_FERTILIZER}).`);
+    } else {
+      say(world, hadPest ? 'Pests chased off!' : 'Weeds pulled.');
+    }
     return 'weed';
   }
   return null;
@@ -223,6 +293,20 @@ export function buySeed(world, key) {
   world.daySpent += crop.seedPrice;
   world.seeds[key] = (world.seeds[key] ?? 0) + 1;
   say(world, `Bought 1 ${crop.name} seed for ${crop.seedPrice} coins.`);
+  return 'coin';
+}
+
+/** Buy one bag of fertilizer (shop). Returns a sound key or null. */
+export function buyFertilizer(world) {
+  if (world.coins < FERTILIZER_PRICE) {
+    say(world, `Not enough coins for fertilizer (${FERTILIZER_PRICE}).`);
+    return 'error';
+  }
+  world.coins -= FERTILIZER_PRICE;
+  world.spent += FERTILIZER_PRICE;
+  world.daySpent += FERTILIZER_PRICE;
+  world.fertilizer += 1;
+  say(world, `Bought 1 fertilizer bag for ${FERTILIZER_PRICE} coins.`);
   return 'coin';
 }
 
@@ -249,12 +333,22 @@ export function stepWorld(world, dt) {
   world.dayTime += dt;
   if (world.messageT > 0) world.messageT -= dt;
 
-  // Growth: only when watered, unweeded and pest-free.
+  // Weather works the soil all day: rain soaks tilled beds for free, and
+  // cloud cover slows the drying that a sunny day brings.
+  const weather = weatherToday(world);
   for (const plot of world.plots) {
-    if (plot.moisture > 0) plot.moisture = Math.max(0, plot.moisture - MOISTURE_DECAY * dt);
+    if (plot.tilled || plot.crop) {
+      if (weather === 'rainy') plot.moisture = Math.min(100, plot.moisture + RAIN_GAIN * dt);
+      else if (plot.moisture > 0) {
+        const decay = weather === 'cloudy' ? MOISTURE_DECAY * CLOUDY_DECAY_FACTOR : MOISTURE_DECAY;
+        plot.moisture = Math.max(0, plot.moisture - decay * dt);
+      }
+    }
+    // Growth: only when watered, unweeded and pest-free; fed crops hurry.
     if (plot.crop && plot.growth < 1 && !plot.weed && !plot.pest && plot.moisture > MOISTURE_NEED) {
       const crop = CROPS[plot.crop];
-      plot.growth = Math.min(1, plot.growth + (dt * growthRate(plot.crop, world.day)) / (crop.growDays * DAY_SECONDS));
+      const fed = plot.fertilized ? FERTILIZER_GROWTH_BONUS : 1;
+      plot.growth = Math.min(1, plot.growth + (dt * growthRate(plot.crop, world.day) * fed) / (crop.growDays * DAY_SECONDS));
     }
   }
 
@@ -295,6 +389,10 @@ export function stepWorld(world, dt) {
       world.orders = newOrders(world.rng);
       world.seasonAnnounced = world.day;
       say(world, `A new season begins: ${seasonName(world)}! Fresh orders posted.`);
+    } else if (weatherToday(world) === 'rainy') {
+      say(world, 'Rain today — the beds drink for free!');
+    } else if (weatherToday(world) === 'cloudy') {
+      say(world, 'Cloudy today — the soil stays damp longer.');
     }
     world.daySummary = summary;
     events |= EVENT_DAY_END;

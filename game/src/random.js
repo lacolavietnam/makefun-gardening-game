@@ -1,5 +1,5 @@
 // Deterministic random numbers (mulberry32) so a fixed seed always stages
-// the same garden, the same weeds and the same screenshots.
+// the same garden, the same weather, the same weeds and the same screenshots.
 export function mulberry32(seed) {
   let a = seed >>> 0;
   return function next() {

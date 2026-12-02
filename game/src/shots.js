@@ -1,19 +1,20 @@
 // Screenshot scenes behind ?shot=start|play|harvest|autumn&seed=7.
 // Each scene plays the real rules forward from a fresh world with a fixed
-// seed: the autopilot tills, plants, waters and harvests through the
-// world's own actions, so the frame is what a real game looks like and the
-// same seed always gives the same frame.
+// seed: the autopilot tills, plants, waters, feeds and harvests through
+// the world's own actions, so the frame is what a real game looks like
+// and the same seed always gives the same frame.
 import { GRID } from './config.js';
 import { SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 import {
   buySeed, moveCursor, resetWorld, stepWorld, useTool,
 } from './world.js';
 
+// Seven crops now, so the pattern tours the whole catalogue twice over.
 const PATTERN = [
-  'tomato', 'carrot', 'pumpkin', 'sunflower', 'strawberry', 'tomato',
-  'carrot', 'pumpkin', 'sunflower', 'strawberry', 'tomato', 'carrot',
-  'pumpkin', 'sunflower', 'strawberry', 'tomato', 'carrot', 'pumpkin',
-  'sunflower', 'strawberry', 'tomato', 'carrot', 'pumpkin', 'sunflower',
+  'tomato', 'carrot', 'corn', 'pumpkin', 'sunflower', 'strawberry',
+  'melon', 'tomato', 'carrot', 'corn', 'pumpkin', 'sunflower',
+  'strawberry', 'melon', 'tomato', 'carrot', 'corn', 'pumpkin',
+  'sunflower', 'strawberry', 'melon', 'tomato', 'carrot', 'corn',
 ];
 
 function tillAll(world) {
@@ -44,6 +45,14 @@ function waterAll(world) {
   }
 }
 
+/** Feed a few showcase plots so their sparkles show in the frame. */
+function feedShowcase(world) {
+  for (const [col, row] of [[0, 0], [2, 0], [4, 1], [1, 2]]) {
+    const plot = world.plots[row * GRID.cols + col];
+    if (plot.crop) plot.fertilized = true;
+  }
+}
+
 /** Step the clock forward, re-watering thirsty crops as a player would.
  *  With tend=true the autopilot also pulls weeds and chases pests, the way
  *  a diligent player keeps a garden clear. */
@@ -71,8 +80,9 @@ function harvestRipe(world) {
 
 function stageStart(world) {
   resetWorld(world, 7);
-  // A full seed pouch for the staged garden (real play starts with 12).
-  world.seeds = { tomato: 10, carrot: 10, pumpkin: 10, sunflower: 10, strawberry: 10 };
+  // A full seed pouch for the staged garden (real play starts smaller).
+  world.seeds = { tomato: 10, carrot: 10, corn: 10, pumpkin: 10, sunflower: 10, strawberry: 10, melon: 10 };
+  world.weather[0] = 'sunny'; // a bright first morning for the cover
   tillAll(world);
   plantPattern(world);
   waterAll(world);
@@ -86,8 +96,9 @@ function stageStart(world) {
 function stagePlay(world) {
   stageStart(world);
   growFor(world, 130);
-  // Pick the ripe carrots, then go back to watering with can in hand.
+  // Pick the ripe carrots, feed a few stars, then water with can in hand.
   harvestRipe(world);
+  feedShowcase(world);
   world.tool = 'water';
   world.cursor = { col: 1, row: 1 };
   useTool(world); // its own message ("Watered the …") stays on screen
@@ -115,11 +126,13 @@ function stageAutumn(world) {
   resetWorld(world, 7);
   // Autumn, day 18: pumpkins in season, the shop open for winter seeds.
   world.day = 18;
+  world.weather[17] = 'sunny';
   tillAll(world);
   plantPattern(world);
   waterAll(world);
   growFor(world, 170);
   harvestRipe(world);
+  feedShowcase(world);
   // A few coins in the pocket, a few seeds bought for the cold months.
   buySeed(world, 'pumpkin');
   buySeed(world, 'strawberry');
