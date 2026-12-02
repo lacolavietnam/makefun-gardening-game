@@ -53,6 +53,27 @@ function feedShowcase(world) {
   }
 }
 
+/** Mark a few flowering plots bee-pollinated so their bees show. */
+function pollinateShowcase(world) {
+  for (const [col, row] of [[1, 0], [3, 0], [0, 1], [5, 1], [2, 2], [4, 2]]) {
+    const plot = world.plots[row * GRID.cols + col];
+    if (plot.crop) plot.pollinated = true;
+  }
+}
+
+/** Freeze a scatter of harvest sparkles over a plot for the still frame. */
+function stageSparkles(world, col, row) {
+  const cx = 316 + col * 152 + 71;
+  const cy = 148 + row * 152 + 60;
+  const spots = [[-30, -6], [-8, -22], [16, -10], [30, 4], [0, 2], [-20, 12], [22, -26]];
+  for (const [dx, dy] of spots) {
+    world.particles.push({
+      x: cx + dx, y: cy + dy, vx: 0, vy: 0,
+      life: 99, t: 0, color: '#ffca28', size: 6, kind: 'star',
+    });
+  }
+}
+
 /** Step the clock forward, re-watering thirsty crops as a player would.
  *  With tend=true the autopilot also pulls weeds and chases pests, the way
  *  a diligent player keeps a garden clear. */
@@ -96,9 +117,12 @@ function stageStart(world) {
 function stagePlay(world) {
   stageStart(world);
   growFor(world, 130);
-  // Pick the ripe carrots, feed a few stars, then water with can in hand.
+  // Pick the ripe carrots, feed a few stars, let the bees mark a few
+  // flowering crops, then water with can in hand.
   harvestRipe(world);
   feedShowcase(world);
+  pollinateShowcase(world);
+  world.weather[world.day - 1] = 'sunny'; // golden light for the action shot
   world.tool = 'water';
   world.cursor = { col: 1, row: 1 };
   useTool(world); // its own message ("Watered the …") stays on screen
@@ -115,6 +139,12 @@ function stageHarvest(world) {
     world.cursor = { col, row };
     useTool(world);
   }
+  pollinateShowcase(world);
+  world.weather[world.day - 1] = 'sunny';
+  // Sparkles hang over the beds the basket just came from.
+  stageSparkles(world, 0, 0);
+  stageSparkles(world, 3, 0);
+  stageSparkles(world, 2, 1);
   world.tool = 'harvest';
   world.cursor = { col: 2, row: 0 };
   world.message = 'Basket full — harvest season!';
@@ -124,15 +154,18 @@ function stageHarvest(world) {
 
 function stageAutumn(world) {
   resetWorld(world, 7);
-  // Autumn, day 18: pumpkins in season, the shop open for winter seeds.
+  // Autumn, day 18: pumpkins in season, a rain shower over the garden,
+  // and the shop open for winter seeds — weather and shopping in one.
   world.day = 18;
-  world.weather[17] = 'sunny';
+  world.weather[17] = 'rainy';
   tillAll(world);
   plantPattern(world);
   waterAll(world);
   growFor(world, 170);
   harvestRipe(world);
   feedShowcase(world);
+  pollinateShowcase(world);
+  world.weather[world.day - 1] = 'rainy'; // the shower the frame must show
   // A few coins in the pocket, a few seeds bought for the cold months.
   buySeed(world, 'pumpkin');
   buySeed(world, 'strawberry');

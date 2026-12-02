@@ -239,6 +239,11 @@ function drawPlot(ctx, world, col, row, hover) {
         ctx.closePath(); ctx.fill();
       }
     }
+    // A pollinated crop wears a bee: the bees have been, and it shows.
+    if (plot.pollinated) {
+      const bob = Math.sin(Date.now() / 260 + col * 1.3 + row) * 2;
+      drawBee(ctx, r.x + r.w - 20, r.y + 18 + bob, 8, Math.sin(Date.now() / 30) * 0.5 + 0.5);
+    }
     // Growth label under the plant.
     text(ctx, stage === 4 ? 'READY!' : `${STAGE_NAMES[stage]} ${Math.floor(plot.growth * 100)}%`,
       r.x + r.w / 2, r.y + r.h - 8, 11, stage === 4 ? '#ffd54f' : '#ffffff', 'bold', 'center');
@@ -371,11 +376,143 @@ function drawParticles(ctx, world) {
     ctx.save();
     ctx.globalAlpha = Math.max(0, alpha);
     ctx.fillStyle = p.color;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-    ctx.fill();
+    if (p.kind === 'star') {
+      // A four-point harvest sparkle.
+      const s = p.size;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - s); ctx.lineTo(p.x + s * 0.28, p.y - s * 0.28);
+      ctx.lineTo(p.x + s, p.y); ctx.lineTo(p.x + s * 0.28, p.y + s * 0.28);
+      ctx.lineTo(p.x, p.y + s); ctx.lineTo(p.x - s * 0.28, p.y + s * 0.28);
+      ctx.lineTo(p.x - s, p.y); ctx.lineTo(p.x - s * 0.28, p.y - s * 0.28);
+      ctx.closePath(); ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
+}
+
+/** One bee, body striped and wings mid-flap, centred on (x, y). */
+function drawBee(ctx, x, y, s, flap) {
+  ctx.save();
+  ctx.translate(x, y);
+  // Wings first, behind the body.
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  for (const dir of [-1, 1]) {
+    ctx.save();
+    ctx.rotate(dir * (0.5 + flap * 0.35));
+    ctx.beginPath(); ctx.ellipse(dir * s * 0.35, -s * 0.55, s * 0.5, s * 0.24, dir * 0.6, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  // Striped body.
+  ctx.fillStyle = '#ffca28';
+  ctx.beginPath(); ctx.ellipse(0, 0, s * 0.85, s * 0.58, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#37474f';
+  ctx.fillRect(-s * 0.28, -s * 0.52, s * 0.2, s * 1.04);
+  ctx.fillRect(s * 0.22, -s * 0.5, s * 0.18, s);
+  ctx.beginPath(); ctx.arc(s * 0.8, -s * 0.08, s * 0.3, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+/** One butterfly: two pairs of wings around a slim body. */
+function drawButterfly(ctx, x, y, s, flap, color) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = color;
+  for (const dir of [-1, 1]) {
+    const spread = 0.55 + flap * 0.4;
+    ctx.save();
+    ctx.rotate(dir * spread * 0.5);
+    ctx.beginPath(); ctx.ellipse(dir * s * 0.62, -s * 0.18, s * 0.62, s * 0.4, dir * 0.5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(dir * s * 0.5, s * 0.42, s * 0.45, s * 0.3, dir * -0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  ctx.fillStyle = '#37474f';
+  ctx.beginPath(); ctx.ellipse(0, 0, s * 0.16, s * 0.62, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * The garden's ambient life: bees working the beds and butterflies
+ * drifting over them. Pure decoration — positions are a function of the
+ * clock, never of the world's seed, so the simulation stays untouched.
+ * Bees stay home in the rain; butterflies only come out in fair weather.
+ */
+function drawCritters(ctx, world) {
+  const key = weatherToday(world);
+  if (key === 'rainy' || world.over) return;
+  const t = Date.now() / 1000;
+  const flap = Math.sin(t * 34) * 0.5 + 0.5;
+  // Two bees on wide loops over the beds.
+  for (let i = 0; i < 2; i += 1) {
+    const ph = i * 2.4;
+    const bx = 774 + Math.sin(t * 0.45 + ph) * 400;
+    const by = 440 + Math.sin(t * 1.15 + ph * 1.7) * 230 + Math.sin(t * 7 + ph) * 4;
+    drawBee(ctx, bx, by, 11, flap);
+  }
+  if (key === 'sunny') {
+    const wings = Math.sin(t * 9) * 0.5 + 0.5;
+    const drift = [
+      ['#ab47bc', 0.23, 0.0], ['#ff7043', 0.17, 3.1],
+    ];
+    for (const [color, speed, ph] of drift) {
+      const bx = 774 + Math.sin(t * speed + ph) * 430;
+      const by = 400 + Math.cos(t * speed * 1.6 + ph) * 250 + Math.sin(t * 2.2 + ph) * 10;
+      drawButterfly(ctx, bx, by, 12, wings, color);
+    }
+  }
+}
+
+/**
+ * The garden fence, drawn properly in v3: wooden rails and posts around
+ * the beds, with a border of little flowers nodding along its base.
+ */
+function drawFence(ctx) {
+  const x0 = GRID.x - 14;
+  const y0 = GRID.y - 14;
+  const w = GRID.cols * (GRID.cell + GRID.gap) + 18;
+  const h = GRID.rows * (GRID.cell + GRID.gap) + 18;
+  ctx.save();
+  // Rails.
+  ctx.fillStyle = '#a1887f';
+  ctx.fillRect(x0, y0 + 8, w, 7);
+  ctx.fillRect(x0, y0 + h - 15, w, 7);
+  ctx.fillRect(x0 + 8, y0, 7, h);
+  ctx.fillRect(x0 + w - 15, y0, 7, h);
+  // Posts, evenly spaced, with darker caps.
+  ctx.fillStyle = '#8d6e63';
+  const step = 93;
+  for (let x = x0; x <= x0 + w - 12; x += step) {
+    ctx.fillRect(x, y0 - 3, 12, 20);
+    ctx.fillRect(x, y0 + h - 17, 12, 20);
+  }
+  for (let y = y0 + step; y <= y0 + h - 12; y += step) {
+    ctx.fillRect(x0 - 3, y, 20, 12);
+    ctx.fillRect(x0 + w - 17, y, 20, 12);
+  }
+  ctx.fillStyle = '#6d4c41';
+  for (let x = x0; x <= x0 + w - 12; x += step) {
+    ctx.fillRect(x, y0 - 3, 12, 4);
+    ctx.fillRect(x, y0 + h - 17, 12, 4);
+  }
+  // Flower border along the fence base: deterministic dots of colour.
+  const petals = ['#f48fb1', '#fff59d', '#ce93d8', '#ffffff', '#ffab91'];
+  for (let i = 0; i < 26; i += 1) {
+    const fx = x0 + 18 + i * 36 + ((i * 29) % 13);
+    const fy = y0 + h + 4 + ((i * 17) % 5);
+    ctx.strokeStyle = '#558b2f';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(fx, fy + 6); ctx.lineTo(fx, fy); ctx.stroke();
+    ctx.fillStyle = petals[i % petals.length];
+    for (const [dx, dy] of [[-3, 0], [3, 0], [0, -3], [0, 3]]) {
+      ctx.beginPath(); ctx.arc(fx + dx, fy + dy, 2.4, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#ffb300';
+    ctx.beginPath(); ctx.arc(fx, fy, 1.8, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
 }
 
 /** Weather over the garden: rain streaks, drifting cloud shade, or snow. */
@@ -442,7 +579,8 @@ function drawTitle(ctx, world, best) {
   text(ctx, 'Four Seasons Garden — grow, water, harvest, repeat', 640, card.y + 92, 18, '#5d7a3a', 'normal', 'center');
   text(ctx, 'Till the soil, sow seeds, watch the weather,', 640, card.y + 150, 17, INK, 'normal', 'center');
   text(ctx, 'and harvest before the season turns.', 640, card.y + 176, 17, INK, 'normal', 'center');
-  text(ctx, '🍅 7 crops · 🌦 weather & forecast · 🧪 fertilizer · ♻️ compost · 📋 orders', 640, card.y + 220, 15, '#6d4c1f', 'normal', 'center');
+  text(ctx, '🍅 7 crops · 🌦 weather & forecast · 🧪 fertilizer · ♻️ compost · 🐝 bees · 📋 orders', 640, card.y + 220, 15, '#6d4c1f', 'normal', 'center');
+  text(ctx, 'Flowering crops the bees pollinate grow faster and sell for more', 640, card.y + 244, 13, '#8d6e63', 'normal', 'center');
   text(ctx, 'Move: WASD / arrows / mouse click a plot', 640, card.y + 268, 15, INK, 'normal', 'center');
   text(ctx, 'Tools: 1 Hoe · 2 Plant · 3 Water · 4 Harvest · 5 Weed · 6 Feed', 640, card.y + 294, 15, INK, 'normal', 'center');
   text(ctx, 'Q cycle seed · B shop · Space use tool · P pause · M mute', 640, card.y + 320, 15, INK, 'normal', 'center');
@@ -481,7 +619,7 @@ function drawGameOver(ctx, world, best) {
   text(ctx, 'The year in the garden is over.', 640, card.y + 96, 18, INK, 'normal', 'center');
   text(ctx, `Final rank: ${rankOf(world)}`, 640, card.y + 132, 22, '#6d4c1f', 'bold', 'center');
   text(ctx, `Final score: ${score(world)}`, 640, card.y + 168, 26, '#3e5a1e', 'bold', 'center');
-  text(ctx, `Coins: ${world.coins}   ·   Harvests: ${world.harvestedTotal}   ·   Planted: ${world.stats.planted}`, 640, card.y + 204, 16, INK, 'normal', 'center');
+  text(ctx, `Coins: ${world.coins}   ·   Harvests: ${world.harvestedTotal}   ·   Planted: ${world.stats.planted}   ·   🐝 Pollinated: ${world.stats.pollinated}`, 640, card.y + 204, 16, INK, 'normal', 'center');
   text(ctx, `Watered: ${world.stats.watered}   ·   Weeds pulled: ${world.stats.weeded}   ·   Crops fed: ${world.stats.fed}`, 640, card.y + 230, 16, INK, 'normal', 'center');
   if (score(world) >= best && best > 0) text(ctx, '★ New best score!', 640, card.y + 266, 18, '#b71c1c', 'bold', 'center');
   text(ctx, 'Press R to plant a new year', 640, card.y + 316, 18, '#b71c1c', 'bold', 'center');
@@ -599,10 +737,16 @@ export function draw(ctx, world, screen, ui) {
     ctx.fillRect(0, TOPBAR.height, 1280, 800 - TOPBAR.height);
   }
 
-  // Fence around the beds.
-  ctx.strokeStyle = '#a1887f';
-  ctx.lineWidth = 6;
-  ctx.strokeRect(GRID.x - 14, GRID.y - 14, GRID.cols * (GRID.cell + GRID.gap) + 18, GRID.rows * (GRID.cell + GRID.gap) + 18);
+  // Golden-hour warmth on a sunny day: a soft glow pooled over the beds.
+  if (weatherToday(world) === 'sunny' && seasonOf(world.day) !== 3) {
+    const glow = ctx.createRadialGradient(700, 130, 80, 700, 130, 760);
+    glow.addColorStop(0, 'rgba(255,183,77,0.20)');
+    glow.addColorStop(1, 'rgba(255,183,77,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(GRID.x - 20, TOPBAR.height, 1280 - GRID.x + 20, 800 - TOPBAR.height);
+  }
+
+  drawFence(ctx);
 
   for (let row = 0; row < GRID.rows; row += 1) {
     for (let col = 0; col < GRID.cols; col += 1) {
@@ -610,6 +754,7 @@ export function draw(ctx, world, screen, ui) {
     }
   }
   drawParticles(ctx, world);
+  drawCritters(ctx, world);
   if (screen === SCREEN_PLAY || screen === SCREEN_PAUSE) drawGardener(ctx, world);
 
   drawSidePanel(ctx, world);

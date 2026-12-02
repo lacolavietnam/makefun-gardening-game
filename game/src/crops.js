@@ -61,6 +61,19 @@ function drawVine(ctx, crop, stage, cx, baseY, s) {
   leaf(ctx, cx + 12, baseY - h * 0.6, 13, 6, 0.6, crop.leaf);
   leaf(ctx, cx - 8, baseY - h * 0.85, 10, 5, -0.4, crop.leaf);
   if (stage >= 3) {
+    // Little yellow blossoms among the leaves — the flowers the bees
+    // come for, open just before the fruit sets.
+    ctx.fillStyle = '#ffeb3b';
+    for (const [dx, dy] of [[-20, 0.62], [4, 0.78], [19, 0.45]]) {
+      const fx = cx + dx;
+      const fy = baseY - h * dy;
+      for (const [ox, oy] of [[-3, 0], [3, 0], [0, -3], [0, 3]]) {
+        ctx.beginPath(); ctx.arc(fx + ox, fy + oy, 2.2, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = '#f9a825';
+      ctx.beginPath(); ctx.arc(fx, fy, 1.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffeb3b';
+    }
     fruit(ctx, cx - 13, baseY - h * 0.5, s * 0.14, crop.color);
     fruit(ctx, cx + 12, baseY - h * 0.72, s * 0.13, crop.color);
   }
@@ -107,7 +120,18 @@ function drawRound(ctx, crop, stage, cx, baseY, s) {
   leaf(ctx, cx + 16, baseY - h * 0.55, 15, 7, 0.5, crop.leaf);
   leaf(ctx, cx, baseY - h * 0.9, 12, 6, 0, crop.leaf);
   if (stage >= 2) fruit(ctx, cx + 14, baseY - 8, s * (0.12 + stage * 0.05), crop.color);
-  if (stage >= 3) fruit(ctx, cx - 15, baseY - 6, s * 0.16, crop.color);
+  if (stage >= 3) {
+    fruit(ctx, cx - 15, baseY - 6, s * 0.16, crop.color);
+    // One open blossom at the crown while the fruit swells.
+    ctx.fillStyle = '#fff59d';
+    const fx = cx + 6;
+    const fy = baseY - h - 2;
+    for (const [ox, oy] of [[-4, 0], [4, 0], [0, -4], [0, 4]]) {
+      ctx.beginPath(); ctx.arc(fx + ox, fy + oy, 3, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#f9a825';
+    ctx.beginPath(); ctx.arc(fx, fy, 2.2, 0, Math.PI * 2); ctx.fill();
+  }
   if (stage >= 4) {
     fruit(ctx, cx, baseY - 10, s * 0.24, crop.color);
     // Pumpkin ribs.

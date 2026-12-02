@@ -138,6 +138,15 @@ export const FERTILIZER_SELL_BONUS = 1.5;
 export const COMPOST_PER_FERTILIZER = 3;
 export const START_FERTILIZER = 1;
 
+// Bees: a crop that has opened its flowers (growth stage 2 or beyond) can
+// be pollinated by the garden's bees during their dawn rounds. A
+// pollinated crop grows a quarter faster again and sells for a quarter
+// more — and it stacks with fertilizer, so a fed, bee-kissed crop is the
+// garden's prize produce. The bee icon on a bed means the bees have been.
+export const BEE_CHANCE_PER_DAY = 0.55; // per flowering crop at dawn
+export const POLLINATION_GROWTH_BONUS = 1.25;
+export const POLLINATION_SELL_BONUS = 1.25;
+
 // Gardener ranks, earned by score: a little ladder to climb across the year.
 export const RANKS = [
   { min: 0, name: 'Seedling' },

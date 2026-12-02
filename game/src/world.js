@@ -2,10 +2,11 @@
 // audio, no DOM. The renderer reads this state; input and the screenshot
 // stager drive it through the exported actions.
 import {
-  CLOUDY_DECAY_FACTOR, COMPOST_PER_FERTILIZER, CROPS, CROP_KEYS, DAY_SECONDS,
-  DAYS_PER_SEASON, FERTILIZER_GROWTH_BONUS, FERTILIZER_PRICE,
-  FERTILIZER_SELL_BONUS, GRID, MOISTURE_DECAY, MOISTURE_NEED,
-  PEST_CHANCE_PER_DAY, RAIN_GAIN, SEASONS, START_COINS, START_FERTILIZER,
+  BEE_CHANCE_PER_DAY, CLOUDY_DECAY_FACTOR, COMPOST_PER_FERTILIZER, CROPS,
+  CROP_KEYS, DAY_SECONDS, DAYS_PER_SEASON, FERTILIZER_GROWTH_BONUS,
+  FERTILIZER_PRICE, FERTILIZER_SELL_BONUS, GRID, MOISTURE_DECAY,
+  MOISTURE_NEED, PEST_CHANCE_PER_DAY, POLLINATION_GROWTH_BONUS,
+  POLLINATION_SELL_BONUS, RAIN_GAIN, SEASONS, START_COINS, START_FERTILIZER,
   START_SEEDS, TOTAL_DAYS, WEED_CHANCE_PER_DAY, growthRate, rankForScore,
   seasonOf, stageOf,
 } from './config.js';
@@ -16,7 +17,7 @@ export const EVENT_GAME_OVER = 2;
 export const EVENT_ORDER_DONE = 4;
 
 function blankPlot() {
-  return { tilled: false, crop: null, growth: 0, moisture: 0, weed: false, pest: false, fertilized: false };
+  return { tilled: false, crop: null, growth: 0, moisture: 0, weed: false, pest: false, fertilized: false, pollinated: false };
 }
 
 function newOrders(rng) {
@@ -70,7 +71,7 @@ export function createWorld(seed = 7) {
     particles: [],
     message: 'Welcome to Sunpatch Garden!',
     messageT: 0,
-    stats: { planted: 0, watered: 0, harvested: 0, weeded: 0, fed: 0 },
+    stats: { planted: 0, watered: 0, harvested: 0, weeded: 0, fed: 0, pollinated: 0 },
     over: false,
     daySummary: null,
     seasonAnnounced: 0,
@@ -130,6 +131,23 @@ function burst(world, x, y, color, n = 10, spread = 60) {
   }
 }
 
+/** Golden star sparkles — the little celebration a ripe harvest earns. */
+function starburst(world, x, y, n = 7) {
+  for (let i = 0; i < n; i += 1) {
+    world.particles.push({
+      x: x + (world.rng() - 0.5) * 56,
+      y: y + (world.rng() - 0.5) * 30,
+      vx: (world.rng() - 0.5) * 36,
+      vy: -world.rng() * 44 - 12,
+      life: 0.9 + world.rng() * 0.6,
+      t: 0,
+      color: '#ffca28',
+      size: 4 + world.rng() * 4,
+      kind: 'star',
+    });
+  }
+}
+
 function droplets(world, x, y) {
   for (let i = 0; i < 18; i += 1) {
     world.particles.push({
@@ -177,6 +195,7 @@ export function useTool(world) {
     world.seeds[key] -= 1;
     plot.crop = key;
     plot.growth = 0;
+    plot.pollinated = false; // a fresh sowing waits for the bees anew
     plot.moisture = Math.max(plot.moisture, 40);
     world.stats.planted += 1;
     burst(world, cx, cy - 20, CROPS[key].leaf, 8, 30);
@@ -213,7 +232,10 @@ export function useTool(world) {
     }
     const key = plot.crop;
     const fed = plot.fertilized;
-    const price = fed ? Math.round(CROPS[key].sellPrice * FERTILIZER_SELL_BONUS) : CROPS[key].sellPrice;
+    const kissed = plot.pollinated;
+    let price = CROPS[key].sellPrice;
+    if (fed) price = Math.round(price * FERTILIZER_SELL_BONUS);
+    if (kissed) price = Math.round(price * POLLINATION_SELL_BONUS);
     world.harvest[key] += 1;
     world.harvestedTotal += 1;
     world.coins += price;
@@ -221,9 +243,11 @@ export function useTool(world) {
     world.dayEarned += price;
     world.stats.harvested += 1;
     burst(world, cx, cy - 30, '#ffd54f', 14, 70);
+    starburst(world, cx, cy - 44); // a ripe pick always sparkles
     plot.crop = null;
     plot.growth = 0;
     plot.fertilized = false;
+    plot.pollinated = false;
     plot.moisture = Math.max(plot.moisture - 20, 0);
     // Orders fill up as the basket does.
     let orderJustDone = false;
@@ -249,9 +273,13 @@ export function useTool(world) {
       }
       return 'order';
     }
-    say(world, fed
-      ? `Harvested a prize ${CROPS[key].name} (+${price} coins, fertilizer bonus!).`
-      : `Harvested a ${CROPS[key].name} (+${price} coins).`);
+    say(world, fed && kissed
+      ? `Harvested a prize ${CROPS[key].name} (+${price} coins — fed AND bee-pollinated!).`
+      : fed
+        ? `Harvested a prize ${CROPS[key].name} (+${price} coins, fertilizer bonus!).`
+        : kissed
+          ? `Harvested a bee-kissed ${CROPS[key].name} (+${price} coins, pollination bonus!).`
+          : `Harvested a ${CROPS[key].name} (+${price} coins).`);
     return 'harvest';
   }
   if (world.tool === 'weed') {
@@ -344,11 +372,13 @@ export function stepWorld(world, dt) {
         plot.moisture = Math.max(0, plot.moisture - decay * dt);
       }
     }
-    // Growth: only when watered, unweeded and pest-free; fed crops hurry.
+    // Growth: only when watered, unweeded and pest-free; fed crops hurry,
+    // and a pollinated crop hurries a little more on top of that.
     if (plot.crop && plot.growth < 1 && !plot.weed && !plot.pest && plot.moisture > MOISTURE_NEED) {
       const crop = CROPS[plot.crop];
       const fed = plot.fertilized ? FERTILIZER_GROWTH_BONUS : 1;
-      plot.growth = Math.min(1, plot.growth + (dt * growthRate(plot.crop, world.day) * fed) / (crop.growDays * DAY_SECONDS));
+      const kissed = plot.pollinated ? POLLINATION_GROWTH_BONUS : 1;
+      plot.growth = Math.min(1, plot.growth + (dt * growthRate(plot.crop, world.day) * fed * kissed) / (crop.growDays * DAY_SECONDS));
     }
   }
 
@@ -384,6 +414,24 @@ export function stepWorld(world, dt) {
     for (const plot of world.plots) {
       if (world.rng() < WEED_CHANCE_PER_DAY) plot.weed = true;
       if (plot.crop && world.rng() < PEST_CHANCE_PER_DAY) plot.pest = true;
+    }
+    // The bees make their dawn rounds: any crop in flower (stage 2 or
+    // beyond) that the bees reach wakes up pollinated.
+    let beesVisited = 0;
+    for (const plot of world.plots) {
+      if (plot.crop && !plot.pollinated && stageOf(plot.growth) >= 2
+        && world.rng() < BEE_CHANCE_PER_DAY) {
+        plot.pollinated = true;
+        world.stats.pollinated += 1;
+        beesVisited += 1;
+      }
+    }
+    // Note the bees on the toast unless bigger dawn news (a new season,
+    // or the weather lines just below) is about to claim it instead.
+    if (beesVisited > 0 && (world.day - 1) % DAYS_PER_SEASON !== 0) {
+      say(world, beesVisited === 1
+        ? 'The bees visited a flowering crop at dawn — pollinated!'
+        : `The bees were busy at dawn — ${beesVisited} crops pollinated!`);
     }
     if ((world.day - 1) % DAYS_PER_SEASON === 0) {
       world.orders = newOrders(world.rng);
