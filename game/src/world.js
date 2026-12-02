@@ -7,8 +7,8 @@ import {
   FERTILIZER_PRICE, FERTILIZER_SELL_BONUS, GRID, MOISTURE_DECAY,
   MOISTURE_NEED, PEST_CHANCE_PER_DAY, POLLINATION_GROWTH_BONUS,
   POLLINATION_SELL_BONUS, RAIN_GAIN, SEASONS, START_COINS, START_FERTILIZER,
-  START_SEEDS, TOTAL_DAYS, WEED_CHANCE_PER_DAY, growthRate, rankForScore,
-  seasonOf, stageOf,
+  START_SEEDS, TOTAL_DAYS, WEED_CHANCE_PER_DAY, growthClimate, growthRate,
+  rankForScore, seasonOf, stageOf,
 } from './config.js';
 import { int, mulberry32, pick, shuffle } from './random.js';
 
@@ -373,12 +373,14 @@ export function stepWorld(world, dt) {
       }
     }
     // Growth: only when watered, unweeded and pest-free; fed crops hurry,
-    // and a pollinated crop hurries a little more on top of that.
+    // and a pollinated crop hurries a little more on top of that. The
+    // season's climate scales the whole garden: summer hurries every bed,
+    // winter frost slows every bed, favoured crop or not.
     if (plot.crop && plot.growth < 1 && !plot.weed && !plot.pest && plot.moisture > MOISTURE_NEED) {
       const crop = CROPS[plot.crop];
       const fed = plot.fertilized ? FERTILIZER_GROWTH_BONUS : 1;
       const kissed = plot.pollinated ? POLLINATION_GROWTH_BONUS : 1;
-      plot.growth = Math.min(1, plot.growth + (dt * growthRate(plot.crop, world.day) * fed * kissed) / (crop.growDays * DAY_SECONDS));
+      plot.growth = Math.min(1, plot.growth + (dt * growthRate(plot.crop, world.day) * growthClimate(world.day) * fed * kissed) / (crop.growDays * DAY_SECONDS));
     }
   }
 

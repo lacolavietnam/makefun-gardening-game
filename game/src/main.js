@@ -1,6 +1,6 @@
 // Sunpatch Garden — entry point: game loop, screens, input wiring.
-// Screenshot mode (?shot=start|play|harvest|autumn&seed=7) stages one fixed
-// scene and renders it once, with no sound and no clock.
+// Screenshot mode (?shot=spring|summer|autumn|winter&seed=7) stages one
+// fixed scene and renders it once, with no sound and no clock.
 import { VIEW, plotAt } from './config.js';
 import { createInput, drain, hoverPlot } from './input.js';
 import { ensureAudio, isMuted, playSound, toggleMute } from './audio.js';

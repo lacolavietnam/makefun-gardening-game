@@ -1,15 +1,17 @@
-// Screenshot scenes behind ?shot=start|play|harvest|autumn&seed=7.
-// Each scene plays the real rules forward from a fresh world with a fixed
-// seed: the autopilot tills, plants, waters, feeds and harvests through
-// the world's own actions, so the frame is what a real game looks like
-// and the same seed always gives the same frame.
+// Screenshot scenes behind ?shot=spring|summer|autumn|winter&seed=7.
+// The four frames tell the year as a story: spring planting, summer
+// lushness, the autumn harvest, and the frosty winter garden. Each scene
+// plays the real rules forward from a fresh world with a fixed seed —
+// the autopilot tills, plants, waters, feeds and harvests through the
+// world's own actions — so the frame is what a real game looks like and
+// the same seed always gives the same frame.
 import { GRID } from './config.js';
-import { SCREEN_PLAY, SCREEN_TITLE } from './render.js';
+import { SCREEN_PLAY } from './render.js';
 import {
-  buySeed, moveCursor, resetWorld, stepWorld, useTool,
+  resetWorld, stepWorld, useTool,
 } from './world.js';
 
-// Seven crops now, so the pattern tours the whole catalogue twice over.
+// Seven crops, so the pattern tours the whole catalogue twice over.
 const PATTERN = [
   'tomato', 'carrot', 'corn', 'pumpkin', 'sunflower', 'strawberry',
   'melon', 'tomato', 'carrot', 'corn', 'pumpkin', 'sunflower',
@@ -27,9 +29,9 @@ function tillAll(world) {
   }
 }
 
-function plantPattern(world) {
+function plantPattern(world, count = PATTERN.length) {
   world.tool = 'plant';
-  for (let i = 0; i < PATTERN.length; i += 1) {
+  for (let i = 0; i < count; i += 1) {
     const col = i % GRID.cols;
     const row = Math.floor(i / GRID.cols);
     world.selectedSeed = PATTERN[i];
@@ -99,29 +101,54 @@ function harvestRipe(world) {
   }
 }
 
-function stageStart(world) {
+/** Harvest just the listed plots (a basketful, not a clear-out). */
+function harvestPicks(world, picks) {
+  world.tool = 'harvest';
+  for (const [col, row] of picks) {
+    world.cursor = { col, row };
+    useTool(world);
+  }
+}
+
+/**
+ * A staged garden on a given day of the year: full seed pouch (real play
+ * starts smaller), every bed tilled and sown with the pattern, all watered.
+ */
+function stageBase(world, day) {
   resetWorld(world, 7);
-  // A full seed pouch for the staged garden (real play starts smaller).
   world.seeds = { tomato: 10, carrot: 10, corn: 10, pumpkin: 10, sunflower: 10, strawberry: 10, melon: 10 };
-  world.weather[0] = 'sunny'; // a bright first morning for the cover
+  world.day = day;
+  world.weather[day - 1] = 'sunny';
   tillAll(world);
   plantPattern(world);
   waterAll(world);
-  growFor(world, 6);
-  world.tool = 'plant';
-  world.selectedSeed = 'tomato';
-  world.cursor = { col: 2, row: 1 };
-  return { screen: SCREEN_TITLE, best: 0 };
 }
 
-function stagePlay(world) {
-  stageStart(world);
-  growFor(world, 130);
-  // Pick the ripe carrots, feed a few stars, let the bees mark a few
-  // flowering crops, then water with can in hand.
+/** Spring (day 1): the year begins — fresh beds, young sprouts, blossom
+ *  on the wind, and the gardener still sowing. */
+function stageSpring(world) {
+  stageBase(world, 1);
+  growFor(world, 45);
+  world.tool = 'plant';
+  world.selectedSeed = 'carrot';
+  world.cursor = { col: 2, row: 1 };
+  world.message = 'Spring — the year begins! Carrots & strawberries grow 50% faster now.';
+  world.messageT = 99;
+  return { screen: SCREEN_PLAY, best: 0 };
+}
+
+/** Summer (day 9→11): the garden at full stretch — lush beds at every
+ *  stage, bees on the flowers, butterflies, golden light, can in hand. */
+function stageSummer(world) {
+  stageBase(world, 9);
+  growFor(world, 150, true);
+  // Pick what ripened, feed a few stars, let the bees mark the flowers,
+  // then sow the gaps again so young sprouts stand among the ripe.
   harvestRipe(world);
   feedShowcase(world);
   pollinateShowcase(world);
+  plantPattern(world);
+  growFor(world, 25);
   world.weather[world.day - 1] = 'sunny'; // golden light for the action shot
   world.tool = 'water';
   world.cursor = { col: 1, row: 1 };
@@ -129,16 +156,14 @@ function stagePlay(world) {
   return { screen: SCREEN_PLAY, best: 0 };
 }
 
-function stageHarvest(world) {
-  stagePlay(world);
+/** Autumn (day 16→19): the harvest — golden beds, pumpkins in their
+ *  season, a full basket, sparkles, and leaves letting go overhead. */
+function stageAutumn(world) {
+  stageBase(world, 16);
   growFor(world, 200, true); // tend the beds so the harvest is a full one
   // Leave most crops ripe and glowing; harvest a basketful first.
-  world.tool = 'harvest';
-  const picks = [[0, 0], [1, 0], [3, 0], [5, 0], [0, 1], [2, 1], [4, 1], [1, 2]];
-  for (const [col, row] of picks) {
-    world.cursor = { col, row };
-    useTool(world);
-  }
+  harvestPicks(world, [[0, 0], [1, 0], [3, 0], [5, 0], [0, 1], [2, 1], [4, 1], [1, 2], [3, 2], [5, 2]]);
+  feedShowcase(world);
   pollinateShowcase(world);
   world.weather[world.day - 1] = 'sunny';
   // Sparkles hang over the beds the basket just came from.
@@ -147,46 +172,47 @@ function stageHarvest(world) {
   stageSparkles(world, 2, 1);
   world.tool = 'harvest';
   world.cursor = { col: 2, row: 0 };
-  world.message = 'Basket full — harvest season!';
+  world.message = 'Autumn — pumpkins in season, and the basket is full!';
   world.messageT = 99;
   return { screen: SCREEN_PLAY, best: 0 };
 }
 
-function stageAutumn(world) {
+/** Winter (day 19→22): crops sown in late autumn stand frosty in the
+ *  snow, the fence is bare, and the last harvests come in under a pale
+ *  sky. The back row was never tilled, so the snow keeps it. */
+function stageWinter(world) {
   resetWorld(world, 7);
-  // Autumn, day 18: pumpkins in season, a rain shower over the garden,
-  // and the shop open for winter seeds — weather and shopping in one.
-  world.day = 18;
-  world.weather[17] = 'rainy';
-  tillAll(world);
-  plantPattern(world);
+  world.seeds = { tomato: 10, carrot: 10, corn: 10, pumpkin: 10, sunflower: 10, strawberry: 10, melon: 10 };
+  world.day = 19;
+  world.weather[18] = 'sunny';
+  // Till and sow the front three rows only; leave the back row to winter.
+  world.tool = 'hoe';
+  for (let i = 0; i < 18; i += 1) {
+    world.cursor = { col: i % GRID.cols, row: Math.floor(i / GRID.cols) };
+    useTool(world);
+  }
+  plantPattern(world, 18);
   waterAll(world);
-  growFor(world, 170);
-  harvestRipe(world);
-  feedShowcase(world);
-  pollinateShowcase(world);
-  world.weather[world.day - 1] = 'rainy'; // the shower the frame must show
-  // A few coins in the pocket, a few seeds bought for the cold months.
-  buySeed(world, 'pumpkin');
-  buySeed(world, 'strawberry');
-  buySeed(world, 'tomato');
-  world.shopOpen = true;
-  world.tool = 'plant';
-  world.selectedSeed = 'pumpkin';
-  world.cursor = { col: 4, row: 2 };
-  world.message = 'Autumn: pumpkins grow 50% faster!';
+  growFor(world, 185, true); // autumn growing weather, into winter's dawn
+  // A few last picks for the basket; the rest stand frosty in the snow.
+  harvestPicks(world, [[1, 0], [4, 0], [2, 1]]);
+  for (const plot of world.plots) plot.pollinated = false; // bees are home
+  world.weather[world.day - 1] = 'cloudy'; // pale winter light
+  world.tool = 'harvest';
+  world.cursor = { col: 3, row: 1 };
+  world.message = 'Winter — frost slows the last crops. Nearly the year\'s end.';
   world.messageT = 99;
   return { screen: SCREEN_PLAY, best: 0 };
 }
 
 /**
- * Set `world` to the named scene (start, play, harvest or autumn; any other
- * name is start) and return the screen to draw over it and the best score
- * to show.
+ * Set `world` to the named scene (spring, summer, autumn or winter; any
+ * other name is spring) and return the screen to draw over it and the
+ * best score to show.
  */
 export function stageShot(name, world) {
-  if (name === 'play') return stagePlay(world);
-  if (name === 'harvest') return stageHarvest(world);
+  if (name === 'summer') return stageSummer(world);
   if (name === 'autumn') return stageAutumn(world);
-  return stageStart(world);
+  if (name === 'winter') return stageWinter(world);
+  return stageSpring(world);
 }

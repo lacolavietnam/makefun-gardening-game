@@ -53,11 +53,37 @@ export const DAY_SECONDS = 60;
 export const DAYS_PER_SEASON = 7;
 export const TOTAL_DAYS = 28;
 
+// The four seasons, each with its own face: sky and calendar colour, the
+// garden's grass (field, hills and the untilled beds themselves), a light
+// tint washed over the whole scene, and a climate factor that speeds or
+// slows every crop — long summer days hurry the garden along, and the
+// winter frost puts the brakes on everything still in the ground.
+// favSeason (per crop, below) stacks on top of the climate.
 export const SEASONS = [
-  { name: 'Spring', color: '#7ec850', light: '#bfe8a4', sky: '#aee3f5' },
-  { name: 'Summer', color: '#f2b705', light: '#ffe08a', sky: '#8fd4ff' },
-  { name: 'Autumn', color: '#e07b39', light: '#f7c08a', sky: '#f2c98f' },
-  { name: 'Winter', color: '#7fb3d5', light: '#cfe6f5', sky: '#d7e6f2' },
+  {
+    name: 'Spring', icon: '🌸', color: '#7ec850', light: '#bfe8a4', sky: '#aee3f5',
+    field: '#79bd58', hill1: '#8fd07a', hill2: '#a9e091',
+    plotA: '#6db353', plotB: '#63a84b',
+    tint: 'rgba(190,240,170,0.07)', climate: 1.1,
+  },
+  {
+    name: 'Summer', icon: '☀️', color: '#f2b705', light: '#ffe08a', sky: '#8fd4ff',
+    field: '#6db84e', hill1: '#84cc68', hill2: '#9bda80',
+    plotA: '#5da244', plotB: '#54963e',
+    tint: 'rgba(255,214,90,0.08)', climate: 1.25,
+  },
+  {
+    name: 'Autumn', icon: '🍂', color: '#e07b39', light: '#f7c08a', sky: '#f2c98f',
+    field: '#a8a04e', hill1: '#bc9a52', hill2: '#cdb068',
+    plotA: '#97913f', plotB: '#8a8438',
+    tint: 'rgba(230,140,50,0.13)', climate: 1.0,
+  },
+  {
+    name: 'Winter', icon: '❄️', color: '#7fb3d5', light: '#cfe6f5', sky: '#d7e6f2',
+    field: '#a9c6a4', hill1: '#c3d8bd', hill2: '#d8e8d2',
+    plotA: '#9fbf9a', plotB: '#94b48e',
+    tint: 'rgba(190,215,240,0.16)', climate: 0.6,
+  },
 ];
 
 // The day's weather, drawn for the whole year at dawn of day 1 so the
@@ -179,6 +205,12 @@ export function dayInSeason(day) {
 export function growthRate(cropKey, day) {
   const crop = CROPS[cropKey];
   return seasonOf(day) === crop.favSeason ? 1.5 : 1.0;
+}
+
+/** The season's climate: how fast EVERY crop grows that day, favoured or
+ *  not. Summer's long days hurry the whole garden; winter frost slows it. */
+export function growthClimate(day) {
+  return SEASONS[seasonOf(day)].climate;
 }
 
 /** Growth stage 0..4: 0 seed, 1 sprout, 2 growing, 3 nearly ripe, 4 harvestable. */
