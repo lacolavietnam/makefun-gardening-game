@@ -4,9 +4,11 @@
 [![rank](https://make.fun/badge/best-gardening-game-20261201-2200/lacolavietnam/makefun-gardening-game/rank.svg)](https://make.fun/bounty/best-gardening-game-20261201-2200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-gardening-game-20261201-2200)
 [![reward](https://make.fun/badge/best-gardening-game-20261201-2200/lacolavietnam/makefun-gardening-game/reward.svg)](https://make.fun/bounty/best-gardening-game-20261201-2200?utm_source=github&utm_medium=readme&utm_campaign=best-gardening-game-20261201-2200)
 
-**Sunpatch Garden** — a complete 2D gardening game for the make.fun "Make the best gardening game" bounty, now in its second season. Till 24 garden beds and grow seven crops (tomato, carrot, corn, pumpkin, sunflower, strawberry, melon), each paying off on its own schedule — carrots are quick coin, melons are the slow fortune. A season lasts 7 days and a full year is 28 days, from Spring to Winter; every crop grows faster in its favourite season.
+**Sunpatch Garden** — a complete 2D gardening game for the make.fun "Make the best gardening game" bounty, now in its third season. Till 24 garden beds and grow seven crops (tomato, carrot, corn, pumpkin, sunflower, strawberry, melon), each paying off on its own schedule — carrots are quick coin, melons are the slow fortune. A season lasts 7 days and a full year is 28 days, from Spring to Winter; every crop grows faster in its favourite season.
 
-New this season: **weather**. Every day is sunny, cloudy or rainy, and tomorrow's forecast is always on screen — rain soaks every tilled bed for free, cloud cover keeps the soil damp, so the smart gardener plants with one eye on the sky. **Fertilizer** (tool 6) makes a crop grow 50% faster and sell for 50% more; buy bags in the shop, or pull weeds onto the **compost heap** — three compost ripen into a free bag. And the gardener now climbs a rank ladder, from Seedling to Garden Master, shown on the top bar and the year's-end card.
+New in season three: **bees**. Once a crop opens its flowers, the garden's bees may pollinate it on their dawn rounds — a pollinated crop (look for the little bee hovering over its bed) grows 25% faster and sells for 25% more, and the bonus stacks with fertilizer, so a fed, bee-kissed crop is the prize of the garden. Butterflies drift over the beds on sunny days, ripe harvests burst into golden star sparkles, and the garden itself has been rebuilt prettier: a wooden post-and-rail fence with a flower border, and warm golden-hour light on sunny days.
+
+From season two: **weather**. Every day is sunny, cloudy or rainy, and tomorrow's forecast is always on screen — rain soaks every tilled bed for free, cloud cover keeps the soil damp, so the smart gardener plants with one eye on the sky. **Fertilizer** (tool 6) makes a crop grow 50% faster and sell for 50% more; buy bags in the shop, or pull weeds onto the **compost heap** — three compost ripen into a free bag. And the gardener now climbs a rank ladder, from Seedling to Garden Master, shown on the top bar and the year's-end card.
 
 How it plays: pick a tool (Hoe, Plant, Water, Harvest, Weed, Feed), walk the gardener with WASD or the arrow keys, or just click a bed. Crops only grow while their soil stays moist, so the watering can earns its keep — except on rainy days. Ripe crops glow gold; fed crops sparkle. The seed shop sells more seeds and fertilizer, the order board pays bonuses for bulk harvests (fill the whole board and fresh orders post at once), and every day ends with a clean summary — tomorrow's weather included.
 
@@ -21,7 +23,7 @@ No build step, no dependencies, no network: the game is plain static files under
 
 ## Screenshots
 
-The four screenshots in `screenshots/` are real renders of the game running in headless Chromium, staged deterministically from seed 7 (`shots.json`): the title over a fresh planted garden, mid-day watering with crops at several growth stages and fed crops sparkling, a harvest with a full basket, and an Autumn evening with the seed shop open.
+The four screenshots in `screenshots/` are real renders of the game running in headless Chromium, staged deterministically from seed 7 (`shots.json`): the title over a fresh planted garden inside the new wooden fence, mid-day watering in golden light with crops at several growth stages, fed crops sparkling and bees on the flowering beds, a harvest with a full basket under a burst of star sparkles, and an Autumn rain shower with the seed shop open.
 
 ## Layout
 
